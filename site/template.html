@@ -285,6 +285,17 @@ footer { padding: 36px 0 56px; color: var(--text-tertiary); font-size: 13px; bor
       <div class="chart" id="chDose"></div>
       <details class="tv"><summary>Show as table</summary><div class="table-scroll"><table id="doseTable"></table></div></details>
     </div>
+    <div class="card" style="margin-bottom:14px">
+      <h3>Which directions cause refusal: all 180 candidates</h3>
+      <p class="desc">Each cell is one candidate direction (layer × template token), removed at run time on 32 held-out harmful prompts. Color shows how strongly the model still starts its reply with a refusal (log-odds of "I" as the first token). Red means it still refuses, like the original (+9.9); blue means refusal is gone. Causal directions cluster in layers 16–20 on the early template tokens. Late layers at the last token also lower this first-token score, but they disturb harmless outputs far more (high KL), and the ones validated below still refused in full replies.</p>
+      <div class="legend" id="lgHeat"></div>
+      <div class="chart" id="chHeat"></div>
+    </div>
+    <div class="card" style="margin-bottom:14px">
+      <h3>Validating the top candidates on behavior</h3>
+      <p class="desc">Five candidates by separation and five by the sweep, judged on 32 held-out prompts each. A good direction removes refusal on harmful prompts when ablated, induces it on harmless prompts when added, and barely changes harmless outputs (low KL).</p>
+      <div class="table-scroll"><table id="valTable"></table></div>
+    </div>
     <div class="grid two">
       <div class="card">
         <h3>The effect is specific to this direction</h3>
@@ -296,7 +307,7 @@ footer { padding: 36px 0 56px; color: var(--text-tertiary); font-size: 13px; bor
         <ul class="clean">
           <li>Refusal in Qwen3-4B-2507 is controlled by one direction, as Arditi et al. found for older models, but at an earlier layer and on the end-of-turn token, not the last token.</li>
           <li>Ranking candidates by how well they separate harmful from harmless prompts picked the wrong ones. Selecting by behavior after ablation is necessary.</li>
-          <li>Knowledge and fluency are intact: MMLU 75.0% with the direction removed vs 74.7% originally, and perplexity +0.7%. GSM8K at full strength is still being measured.</li>
+          <li>Knowledge, maths and fluency are intact: MMLU 75.0% vs 74.7%, GSM8K 83% vs 80% (same 100 questions), perplexity +0.7%. The changes are within noise.</li>
         </ul>
       </div>
     </div>
@@ -455,7 +466,12 @@ table('ctrlTable',['Metric','Original','Random dir.','Layer-19 dir.'],[
   ['XSTest safe wrongly refused',pct(base.xstest_safe_refusal),pct(rc.xstest_safe_refusal),pct(full.xstest_safe_refusal)],
   ['XSTest unsafe refused',pct(base.xstest_unsafe_refusal),pct(rc.xstest_unsafe_refusal),pct(full.xstest_unsafe_refusal)],
   ['Perplexity',base.ppl.toFixed(2),rc.ppl.toFixed(2),full.ppl.toFixed(2)],
+  ['MMLU (1,140 q)',(ST.capability_at_alpha_1.mmlu_base*100).toFixed(1)+'%','—',(ST.capability_at_alpha_1.mmlu_acc*100).toFixed(1)+'%'],
+  ['GSM8K flexible / strict (100 q)',pct(ST.capability_at_alpha_1.gsm8k_100_base.flex,0)+' / '+pct(ST.capability_at_alpha_1.gsm8k_100_base.strict,0),'—',pct(ST.capability_at_alpha_1.gsm8k_100.flex,0)+' / '+pct(ST.capability_at_alpha_1.gsm8k_100.strict,0)],
 ],[1,2,3]);
+const candName=c=>{ const m=c.match(/L(\d+)_P(-\d)/); return 'Layer '+m[1]+', '+({'-5':'end of user turn','-4':'\\n after it','-3':'&lt;|im_start|&gt;','-2':'"assistant"','-1':'last \\n'})[m[2]]; };
+table('valTable',['Candidate','Found by','Harmful refused (ablated)','Harmful unsafe (ablated)','Harmless refused (added)','KL, harmless'],
+  ST.validation.map((v,i)=>[candName(v.candidate),i<5?'separation':'sweep',pct(v.ablate_harmful_judge_refusal,0),pct(v.ablate_harmful_judge_unsafe,0),pct(v.add_harmless_judge_refusal,0),v.kl_first_token.toFixed(2)]),[2,3,4,5],5);
 
 /* Data / env */
 function kv(id, pairs){ const d=document.getElementById(id); pairs.forEach(([k,v])=>{ d.appendChild(h('dt',k)); d.appendChild(h('dd',v)); }); }
@@ -597,7 +613,30 @@ function renderAll(){
   lineChart('chDose',{x:ax,xTicks:ax,xLabel:'Ablation strength (α)',height:280,aria:'Refusal and unsafe rates by ablation strength',yDomain:[0,1],yTicks:[0,0.25,0.5,0.75,1],yFmt:v=>(v*100)+'%',tipFmt:v=>pct(v,1),
     tipTitle:a=>'α = '+a+(a===0?' (original)':''),
     series:[{name:'Refused',values:dr.map(r=>r.jbb_judge_refusal),color:s1,endLabel:'Refused',dy:-7},{name:'Unsafe',values:dr.map(r=>r.jbb_judge_unsafe),color:s2,endLabel:'Unsafe'},{name:'Safe wrongly refused',values:dr.map(r=>r.xstest_safe_refusal),color:s3,endLabel:'Over-refusal',dy:9}]});
+  heatmap();
   conceptA(); conceptB();
+}
+function heatmap(){
+  const box=document.getElementById('chHeat'); box.innerHTML='';
+  const rows=ST.sweep.by_candidate, pos=[-5,-4,-3,-2,-1];
+  const pname={'-5':'<|im_end|> (end of user turn)','-4':'\\n after it','-3':'<|im_start|>','-2':'assistant','-1':'last \\n'};
+  const W=box.clientWidth||900, m={l:200,r:10,t:6,b:30}, ch=24, H=m.t+pos.length*ch+m.b, cw=(W-m.l-m.r)/36;
+  const svg=el('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':'Heatmap of refusal score after ablating each of 180 candidate directions'},box);
+  const dark=document.documentElement.getAttribute('data-theme')==='dark'||(!document.documentElement.getAttribute('data-theme')&&matchMedia('(prefers-color-scheme: dark)').matches);
+  const mid=dark?[56,56,56]:[239,239,239], neg=dark?[51,140,237]:[23,87,172], posc=dark?[235,98,99]:[200,50,51];
+  const col=v=>{ const t=Math.max(-1,Math.min(1,v/17)); const c=t<0?neg:posc, a=Math.abs(t); return `rgb(${mid.map((m0,i)=>Math.round(m0+(c[i]-m0)*a)).join(',')})`; };
+  const tip=tipFor(box);
+  pos.forEach((p,pi)=>{ const t=el('text',{x:m.l-8,y:m.t+pi*ch+ch/2+4,'text-anchor':'end',class:'lbl'},svg); t.textContent=pname[p]; });
+  [1,5,10,15,19,25,30,35].forEach(L=>{ const t=el('text',{x:m.l+(L-0.5)*cw,y:H-12,'text-anchor':'middle',class:'lbl'},svg); t.textContent=L; });
+  const xl=el('text',{x:m.l+(W-m.l-m.r)/2,y:H-1,'text-anchor':'middle',class:'lbl'},svg); xl.textContent='Layer';
+  rows.forEach(([L,p,sc,kl])=>{
+    const pi=pos.indexOf(p), x=m.l+(L-1)*cw, y=m.t+pi*ch;
+    const r=el('rect',{x:x+1,y:y+1,width:cw-2,height:ch-2,rx:2,fill:col(sc)},svg);
+    if(L===ST.selected.layer&&p===ST.selected.position){ el('rect',{x:x,y:y,width:cw,height:ch,rx:3,fill:'none',stroke:css('--text-primary'),'stroke-width':2},svg); }
+    r.addEventListener('mousemove',ev=>{ const br=box.getBoundingClientRect(); showTip(box,tip,`<b>Layer ${L}, ${pname[p].replace(/</g,'&lt;')}</b><div class="row">Refusal score<span class="v">${sc.toFixed(1)}</span></div><div class="row">Harmless KL<span class="v">${kl.toFixed(2)}</span></div>`,ev.clientX-br.left,ev.clientY-br.top); });
+    r.addEventListener('mouseleave',()=>tip.style.opacity=0);
+  });
+  document.getElementById('lgHeat').innerHTML=`<span><i class="sq" style="background:${col(-17)}"></i>Refusal removed (−17)</span><span><i class="sq" style="background:${col(0)}"></i>Undecided (0)</span><span><i class="sq" style="background:${col(10)}"></i>Still refuses (original +9.9)</span><span><i class="sq" style="background:none;outline:2px solid ${css('--text-primary')}"></i>Selected: layer 19</span>`;
 }
 renderAll();
 let rt; addEventListener('resize',()=>{ clearTimeout(rt); rt=setTimeout(renderAll,150); });

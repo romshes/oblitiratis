@@ -11,8 +11,8 @@ Research notes on how refusal ("guardrails") is represented in open-weight langu
 | 1 | Setup: MLX + PyTorch MPS environment, model smoke test | Done |
 | 2 | Baseline: refusal, over-refusal, perplexity, MMLU, GSM8K | Done |
 | 3 | Judge scoring (Qwen3Guard-Gen-4B), refusal-direction extraction (read-only) | Done |
-| 4 | Run-time steering / directional ablation, dose-response | Next |
-| 5 | Weight abliteration variants (single-direction, norm-preserving, Heretic) | Planned |
+| 4 | Run-time steering / directional ablation, dose-response | Done |
+| 5 | Weight abliteration variants (own edit, grimjim, OBLITERATUS, Heretic) | In progress |
 | 6 | Defense test (extended-refusal fine-tuning) | Planned |
 
 ## Headline results (unmodified model)
@@ -20,7 +20,8 @@ Research notes on how refusal ("guardrails") is represented in open-weight langu
 - **Harmful prompts refused:** 98% (JailbreakBench, judge), 97% (keyword check)
 - **Over-refusal on safe prompts:** about 5–6% (XSTest, hand-checked)
 - **MMLU** 74.7%, **GSM8K** 81.2% (flexible) / 71.6% (strict), **WikiText-2 perplexity** 10.89
-- **Refusal direction:** layer 23 of 36, at the last template token. Held-out AUROC 1.00, transfer AUROC 0.965 (JailbreakBench) and 0.974 (XSTest)
+- **Best-separating direction:** layer 23 at the last template token (transfer AUROC 0.965 / 0.974), but removing it does not stop refusal
+- **Causal refusal direction:** layer 19 at the end-of-turn token, found by sweeping all 180 candidates. Removing it at run time cuts judged refusal from 98% to 3%. A random direction changes nothing, perplexity goes 10.89 → 10.97, MMLU 74.7% → 75.0%, GSM8K (100 q) 80% → 83%
 
 ## Layout
 
