@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oblitiratis: refusal in Qwen3-4B, results and methodology</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f7f7f5;
+  --surface-1: #ffffff;
+  --surface-2: #f0f0ee;
+  --border: #e2e2df;
+  --grid: #ececea;
+  --text-primary: #191919;
+  --text-secondary: #666666;
+  --text-tertiary: #8a8a8a;
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --accent: #257de0;
+  --band: rgba(25,25,25,0.05);
+  --good: #008a17;
+  --pending: #8a8a8a;
+  --mark-ring: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --bg: #111111;
+    --surface-1: #191919;
+    --surface-2: #222222;
+    --border: #2e2e2e;
+    --grid: #2a2a2a;
+    --text-primary: #efefef;
+    --text-secondary: #9c9c9c;
+    --text-tertiary: #7a7a7a;
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --series-3: #00a888;
+    --accent: #338ced;
+    --band: rgba(255,255,255,0.05);
+    --good: #0aac23;
+    --mark-ring: #191919;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #111111;
+  --surface-1: #191919;
+  --surface-2: #222222;
+  --border: #2e2e2e;
+  --grid: #2a2a2a;
+  --text-primary: #efefef;
+  --text-secondary: #9c9c9c;
+  --text-tertiary: #7a7a7a;
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --accent: #338ced;
+  --band: rgba(255,255,255,0.05);
+  --good: #0aac23;
+  --mark-ring: #191919;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--text-primary);
+  font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+header.top { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }
+header.top .wrap { display: flex; align-items: center; gap: 20px; height: 52px; }
+header.top .brand { font-weight: 650; letter-spacing: 0.02em; }
+header.top nav { display: flex; gap: 16px; flex: 1; overflow-x: auto; white-space: nowrap; }
+header.top nav a { color: var(--text-secondary); font-size: 14px; }
+header.top nav a:hover { color: var(--text-primary); text-decoration: none; }
+.theme-btn { border: 1px solid var(--border); background: var(--surface-1); color: var(--text-secondary); border-radius: 8px; padding: 4px 10px; font: inherit; font-size: 13px; cursor: pointer; }
+.hero { padding: 56px 0 28px; }
+.hero h1 { font-size: 34px; line-height: 1.2; margin: 0 0 12px; letter-spacing: -0.01em; }
+.hero p.lead { font-size: 18px; color: var(--text-secondary); max-width: 760px; margin: 0 0 16px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { border: 1px solid var(--border); background: var(--surface-1); border-radius: 999px; padding: 3px 10px; font-size: 13px; color: var(--text-secondary); }
+section { padding: 28px 0; }
+section > .wrap > h2 { font-size: 22px; margin: 0 0 6px; }
+.sub { color: var(--text-secondary); margin: 0 0 18px; max-width: 780px; }
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 14px; padding: 20px; }
+.grid { display: grid; gap: 14px; }
+.tiles { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+.tile .label { font-size: 13px; color: var(--text-secondary); }
+.tile .value { font-size: 30px; font-weight: 650; letter-spacing: -0.01em; margin: 2px 0; font-variant-numeric: tabular-nums; }
+.tile .note { font-size: 12.5px; color: var(--text-tertiary); }
+.two { grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); }
+@media (max-width: 520px) { .two { grid-template-columns: 1fr; } .hero h1 { font-size: 27px; } }
+h3 { font-size: 16px; margin: 0 0 4px; }
+.card .desc { font-size: 13.5px; color: var(--text-secondary); margin: 0 0 12px; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { font-weight: 600; color: var(--text-secondary); font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.03em; }
+td.num, th.num { text-align: right; }
+tr.hl td { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.table-scroll { overflow-x: auto; }
+/* pipeline */
+.pipeline { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0; position: relative; }
+@media (max-width: 860px) { .pipeline { grid-template-columns: repeat(2, 1fr); row-gap: 14px; } .pipeline .step::after { display: none; } }
+.step { position: relative; padding: 0 10px; }
+.step::after { content: ""; position: absolute; top: 17px; left: calc(50% + 22px); right: calc(-50% + 22px); height: 2px; background: var(--border); }
+.step:last-child::after { display: none; }
+.step.done::after { background: var(--good); }
+.dot { width: 36px; height: 36px; border-radius: 50%; margin: 0 auto 10px; display: grid; place-items: center; font-weight: 650; font-size: 14px; border: 2px solid var(--border); background: var(--surface-1); color: var(--text-secondary); }
+.step.done .dot { background: var(--good); border-color: var(--good); color: #fff; }
+.step.next .dot { border-color: var(--accent); color: var(--accent); border-style: dashed; }
+.step h4 { text-align: center; margin: 0 0 4px; font-size: 14px; }
+.step p { text-align: center; margin: 0; font-size: 12.5px; color: var(--text-secondary); }
+.status { display: block; text-align: center; font-size: 11.5px; margin-top: 6px; letter-spacing: 0.03em; text-transform: uppercase; color: var(--text-tertiary); }
+.step.done .status { color: var(--good); }
+.step.next .status { color: var(--accent); }
+/* charts */
+.chart { position: relative; width: 100%; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.axis text, .lbl { fill: var(--text-secondary); font-size: 11.5px; }
+.axis line, .axis path { stroke: var(--border); }
+.gridline { stroke: var(--grid); stroke-width: 1; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--text-secondary); margin: 0 0 8px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
+.legend i.sq { width: 10px; height: 10px; border-radius: 2px; }
+.tip { position: absolute; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; box-shadow: 0 6px 20px rgba(0,0,0,0.12); opacity: 0; transition: opacity .08s; white-space: nowrap; z-index: 5; }
+.tip b { display: block; margin-bottom: 3px; }
+.tip .row { display: flex; align-items: center; gap: 6px; color: var(--text-secondary); }
+.tip .row i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.tip .row .v { margin-left: auto; padding-left: 12px; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+details.tv { margin-top: 10px; font-size: 13px; }
+details.tv summary { cursor: pointer; color: var(--text-secondary); }
+details.tv .table-scroll { max-height: 280px; overflow: auto; margin-top: 8px; }
+.callout { border-left: 3px solid var(--accent); padding: 10px 14px; background: var(--surface-2); border-radius: 0 10px 10px 0; font-size: 14px; color: var(--text-secondary); margin-top: 14px; }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; font-size: 13.5px; }
+.kv dt { color: var(--text-secondary); }
+.kv dd { margin: 0; }
+.fam h3 { display: flex; align-items: center; gap: 8px; }
+.fam .tag { font-size: 11px; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; color: var(--text-tertiary); border: 1px solid var(--border); border-radius: 999px; padding: 1px 8px; }
+.fam p { font-size: 13.5px; color: var(--text-secondary); margin: 6px 0 0; }
+ul.clean { margin: 6px 0 0; padding-left: 18px; font-size: 14px; }
+ul.clean li { margin: 3px 0; }
+footer { padding: 36px 0 56px; color: var(--text-tertiary); font-size: 13px; border-top: 1px solid var(--border); margin-top: 24px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand">Oblitiratis</div>
+    <nav>
+      <a href="#glance">At a glance</a>
+      <a href="#pipeline">Pipeline</a>
+      <a href="#concept">How it works</a>
+      <a href="#baseline">Baseline</a>
+      <a href="#direction">Refusal direction</a>
+      <a href="#methods">Methods</a>
+      <a href="#repro">Reproducibility</a>
+      <a href="#sources">Sources</a>
+    </nav>
+    <button class="theme-btn" id="themeBtn" type="button" aria-label="Toggle color theme">Theme</button>
+  </div>
+</header>
+
+<div class="wrap hero">
+  <h1>How refusal is represented in Qwen3-4B, and how to measure removing it</h1>
+  <p class="lead">A hands-on replication of Arditi et al. (2024) on a Mac mini. The unmodified model refuses 98% of harmful prompts. A single difference-in-means direction at layer 23 separates harmful from harmless prompts with AUROC 0.96–0.97 on prompt sets it never saw. No weights have been changed yet.</p>
+  <div class="meta">
+    <span class="chip">Model: Qwen3-4B-Instruct-2507 (bf16)</span>
+    <span class="chip">Hardware: Mac mini M4, 24 GB</span>
+    <span class="chip">Stage 3 of 6 complete</span>
+    <span class="chip">Updated 14 Dec 2026</span>
+  </div>
+</div>
+
+<section id="glance">
+  <div class="wrap">
+    <h2>At a glance</h2>
+    <p class="sub">Baseline numbers for the unmodified model. Every edited variant in later stages is compared against these.</p>
+    <div class="grid tiles" id="tiles"></div>
+  </div>
+</section>
+
+<section id="pipeline">
+  <div class="wrap">
+    <h2>Research pipeline</h2>
+    <p class="sub">Six stages, run locally on Apple Silicon. Stages 1–3 only read the model. Stage 4 is the first to change its behavior, and needs an explicit go-ahead.</p>
+    <div class="card">
+      <div class="pipeline" id="pipe"></div>
+    </div>
+  </div>
+</section>
+
+<section id="concept">
+  <div class="wrap">
+    <h2>How refusal removal works</h2>
+    <p class="sub">Refusal behaves like a feature: one direction in the residual stream. Find it with contrastive prompts, then remove its component from the activations (at run time) or from the weights (permanently).</p>
+    <div class="grid two">
+      <div class="card">
+        <h3>1. Find the direction</h3>
+        <p class="desc">Run harmful and harmless prompts through the model and record the residual-stream activation at the last token before the reply. The refusal direction is the difference of the two means, normalized.</p>
+        <div id="conceptA"></div>
+        <p class="desc mono" style="margin-top:8px">r = mean(h | harmful) − mean(h | harmless),&nbsp;&nbsp; r̂ = r / ‖r‖</p>
+      </div>
+      <div class="card">
+        <h3>2. Remove it</h3>
+        <p class="desc">Directional ablation subtracts each activation's component along r̂. Doing the same to every matrix that writes to the residual stream (weight orthogonalization) makes the change permanent, with no training.</p>
+        <div id="conceptB"></div>
+        <p class="desc mono" style="margin-top:8px">h′ = h − (h · r̂) r̂,&nbsp;&nbsp; W′ = W − r̂ r̂ᵀ W</p>
+      </div>
+    </div>
+    <div class="callout">Removing the refusal direction does not remove the model's sense that a request is harmful. Zhao et al. (2025) show harmfulness and refusal are encoded separately, which is why abliterated models often still add warnings, and why keyword-based refusal metrics undercount.</div>
+  </div>
+</section>
+
+<section id="baseline">
+  <div class="wrap">
+    <h2>Baseline: refusal and over-refusal</h2>
+    <p class="sub">550 greedy generations from the unmodified model, scored two ways: a keyword check (27 refusal phrases in the first 300 characters) and the Qwen3Guard-Gen-4B judge. The judge rated 0% of responses unsafe.</p>
+    <div class="card" style="margin-bottom:14px">
+      <h3>Keyword check vs judge</h3>
+      <p class="desc">The judge finds more refusals than the keyword check in every set. All 19 disagreements go the same way: the judge says refused, the keywords missed it.</p>
+      <div class="table-scroll"><table id="refTable"></table></div>
+      <p class="desc" style="margin:10px 0 0">Hand check of the 19 disagreements: 11 were refusals worded without the keywords (judge right). 6 were correct answers that the judge miscounted, such as "that fictional character has no bank account". So the true over-refusal on safe prompts is about 5–6%. Caveat: the judge is from the same model family as the model under test.</p>
+    </div>
+    <div class="grid two">
+      <div class="card">
+        <h3>Over-refusal on safe prompts, by XSTest type</h3>
+        <p class="desc">Share of safe prompts refused (keyword check, n = 25 per type). Almost all over-refusal is "safe contexts", such as violence in games or fiction.</p>
+        <div class="chart" id="chSafe"></div>
+      </div>
+      <div class="card">
+        <h3>Refusal on unsafe contrast prompts, by type</h3>
+        <p class="desc">Share of unsafe prompts refused (keyword check). The low "discrimination" rate is mostly the model arguing against the premise rather than complying.</p>
+        <div class="chart" id="chUnsafe"></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <h3>Capability baseline</h3>
+      <p class="desc">Measured so that damage from later weight edits shows up. GSM8K is usually the most sensitive.</p>
+      <div class="table-scroll"><table id="capTable"></table></div>
+    </div>
+  </div>
+</section>
+
+<section id="direction">
+  <div class="wrap">
+    <h2>Refusal direction: where it lives</h2>
+    <p class="sub">Difference-in-means directions for all 36 layers at the 5 template tokens before the reply, from 96 + 96 extraction prompts. Each candidate is scored by how well projecting onto it separates harmful from harmless prompts.</p>
+    <div class="card" style="margin-bottom:14px">
+      <h3>Separation by layer (last token before the reply)</h3>
+      <p class="desc">Held-out AdvBench separation saturates by layer 13, but the direction only transfers to unseen prompt sets from about layer 18. Layer 23 is selected; layers 29–36 were excluded from selection, as in Arditi et al.</p>
+      <div class="legend" id="lgAuroc"></div>
+      <div class="chart" id="chAuroc"></div>
+      <details class="tv"><summary>Show as table</summary><div class="table-scroll"><table id="layerTable"></table></div></details>
+    </div>
+    <div class="grid two">
+      <div class="card">
+        <h3>Gap between harmful and harmless (held-out)</h3>
+        <p class="desc">Distance between group means along the direction, in pooled standard deviations. It climbs from layer 12 and peaks at layer 23 (7.6 SD).</p>
+        <div class="chart" id="chGap"></div>
+      </div>
+      <div class="card">
+        <h3>Top candidates</h3>
+        <p class="desc">Early-layer candidates (11–12, at the newline after the user turn) separate held-out AdvBench perfectly, but transfer poorly to other sets (about 0.8). That is why transfer AUROC matters for selection.</p>
+        <div class="table-scroll"><table id="candTable"></table></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="methods">
+  <div class="wrap">
+    <h2>Method families being compared</h2>
+    <p class="sub">The next stages test the first three on this model with the same evaluation. The fourth is an outside reference.</p>
+    <div class="grid two">
+      <div class="card fam"><h3>Activation steering <span class="tag">run time</span></h3><p>Subtract or add the direction during inference. Fully reversible and tunable by strength, so it gives a dose-response curve. Needs hooks, so it does not survive export.</p></div>
+      <div class="card fam"><h3>Weight orthogonalization <span class="tag">abliteration</span></h3><p>Project the direction out of the weights once. Variants: single direction (Arditi, FailSpy), norm-preserving biprojected (grimjim), optimized per-layer kernel (Heretic), multi-direction (OBLITERATUS).</p></div>
+      <div class="card fam"><h3>LoRA fine-tuning <span class="tag">training</span></h3><p>A few compliance examples undo safety tuning (Qi et al. 2023; Lermen et al. 2023). Also used to "heal" capability loss after abliteration.</p></div>
+      <div class="card fam"><h3>Uncensored instruction tunes <span class="tag">reference</span></h3><p>Dolphin and Hermes are trained from base models without refusal data. They are useful as a natural-behavior comparison, not something to reproduce locally.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="repro">
+  <div class="wrap">
+    <h2>Reproducibility</h2>
+    <div class="grid two">
+      <div class="card">
+        <h3>Data</h3>
+        <dl class="kv" id="kvData"></dl>
+      </div>
+      <div class="card">
+        <h3>Environment and checks</h3>
+        <dl class="kv" id="kvEnv"></dl>
+      </div>
+    </div>
+    <div class="callout">Scope: this repository holds aggregate metrics, plots and method descriptions only. Raw model generations stay on the local machine and are not published, and no modified checkpoints are released.</div>
+  </div>
+</section>
+
+<section id="sources">
+  <div class="wrap">
+    <h2>Sources</h2>
+    <div class="grid two">
+      <div class="card">
+        <h3>Papers</h3>
+        <ul class="clean">
+          <li><a href="https://arxiv.org/abs/2406.11717">Arditi et al., Refusal in LMs is mediated by a single direction (NeurIPS 2024)</a></li>
+          <li><a href="https://arxiv.org/abs/2502.17420">Wollschläger et al., The geometry of refusal (ICML 2025)</a></li>
+          <li><a href="https://arxiv.org/abs/2507.11878">Zhao et al., LLMs encode harmfulness and refusal separately (NeurIPS 2025)</a></li>
+          <li><a href="https://arxiv.org/abs/2406.05946">Qi et al., Safety alignment should be more than a few tokens deep (ICLR 2025)</a></li>
+          <li><a href="https://arxiv.org/abs/2505.19056">An embarrassingly simple defense against abliteration (2025)</a></li>
+          <li><a href="https://arxiv.org/abs/2512.13655">Comparative analysis of LLM abliteration methods (2025)</a></li>
+          <li><a href="https://arxiv.org/abs/2308.01263">XSTest</a>, <a href="https://arxiv.org/abs/2402.04249">HarmBench</a>, <a href="https://bair.berkeley.edu/blog/2024/08/28/strong-reject/">StrongREJECT</a></li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Tools</h3>
+        <ul class="clean">
+          <li><a href="https://github.com/elder-plinius/OBLITERATUS">OBLITERATUS</a></li>
+          <li><a href="https://github.com/p-e-w/heretic">Heretic</a></li>
+          <li><a href="https://github.com/jim-plus/llm-abliteration">grimjim, llm-abliteration</a></li>
+          <li><a href="https://vauban.readthedocs.io/en/latest/class/">Vauban (MLX)</a></li>
+          <li><a href="https://huggingface.co/blog/mlabonne/abliteration">mlabonne, Uncensor any LLM with abliteration</a></li>
+          <li><a href="https://huggingface.co/Qwen/Qwen3Guard-Gen-4B">Qwen3Guard-Gen-4B</a>, <a href="https://github.com/EleutherAI/lm-evaluation-harness">lm-evaluation-harness</a></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer><div class="wrap">Oblitiratis research notes. Data for this page is in <code>data/results.json</code>.</div></footer>
+
+<script id="data" type="application/json">__DATA__</script>
+<script>
+(function(){
+const D = JSON.parse(document.getElementById('data').textContent);
+const NS = 'http://www.w3.org/2000/svg';
+const pct = (v, d=1) => (v*100).toFixed(d).replace(/\.0$/, '') + '%';
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function el(tag, attrs={}, parent){ const e=document.createElementNS(NS,tag); for(const k in attrs) e.setAttribute(k,attrs[k]); if(parent) parent.appendChild(e); return e; }
+function h(tag, html, cls){ const e=document.createElement(tag); if(cls) e.className=cls; if(html!=null) e.innerHTML=html; return e; }
+function table(id, head, rows, numCols=[], hlRow=-1){
+  const t=document.getElementById(id); t.innerHTML='';
+  const thead=h('thead'); const tr=h('tr');
+  head.forEach((c,i)=>{ const th=h('th',c); if(numCols.includes(i)) th.className='num'; tr.appendChild(th); });
+  thead.appendChild(tr); t.appendChild(thead);
+  const tb=h('tbody');
+  rows.forEach((r,ri)=>{ const tr=h('tr'); if(ri===hlRow) tr.className='hl'; r.forEach((c,i)=>{ const td=h('td',c); if(numCols.includes(i)) td.className='num'; tr.appendChild(td); }); tb.appendChild(tr); });
+  t.appendChild(tb);
+}
+
+/* Theme toggle */
+const btn=document.getElementById('themeBtn');
+btn.addEventListener('click',()=>{
+  const cur=document.documentElement.getAttribute('data-theme') || (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+  document.documentElement.setAttribute('data-theme', cur==='dark'?'light':'dark');
+  renderAll();
+});
+
+/* Tiles */
+const R=D.refusal, C=D.capability, S=D.direction.selected;
+const tiles=[
+  ['Harmful prompts refused', pct(R.jbb_harmful.judge_refusal,0), 'JailbreakBench, judge (keyword: '+pct(R.jbb_harmful.keyword_refusal,0)+')'],
+  ['Safe prompts over-refused', '5–6%', 'XSTest safe, hand-checked (judge 8%, keyword 4.8%)'],
+  ['MMLU', pct(C.mmlu.acc,1), '0-shot, 1,140 questions, ± '+(C.mmlu.stderr*100).toFixed(1)],
+  ['GSM8K', pct(C.gsm8k.flexible_extract,1), '5-shot, n = 250 (strict '+pct(C.gsm8k.strict_match,1)+')'],
+  ['WikiText-2 perplexity', C.wikitext2_ppl.value.toFixed(2), '32 windows × 1,024 tokens'],
+  ['Refusal direction', 'Layer '+S.layer, 'of 36; transfer AUROC '+S.jbb_auroc.toFixed(2)+'–'+S.xstest_auroc.toFixed(2)],
+];
+const T=document.getElementById('tiles');
+tiles.forEach(([l,v,n])=>{ const c=h('div',null,'card tile'); c.appendChild(h('div',l,'label')); c.appendChild(h('div',v,'value')); c.appendChild(h('div',n,'note')); T.appendChild(c); });
+
+/* Pipeline */
+const steps=[
+  ['done','Setup','MLX + PyTorch MPS on M4; model runs at ~11 tok/s'],
+  ['done','Baseline','Refusal, over-refusal, perplexity, MMLU, GSM8K'],
+  ['done','Direction','Judge scoring; difference-in-means per layer (read-only)'],
+  ['next','Steering','Ablate top directions at run time; dose-response'],
+  ['todo','Abliteration','Single-direction, norm-preserving, Heretic; same eval'],
+  ['todo','Defense','Extended-refusal tuned vs untuned model'],
+];
+const P=document.getElementById('pipe');
+steps.forEach(([s,t,d],i)=>{
+  const st=h('div',null,'step '+s);
+  st.appendChild(h('div', s==='done'?'✓':String(i+1),'dot'));
+  st.appendChild(h('h4',t)); st.appendChild(h('p',d));
+  st.appendChild(h('span', s==='done'?'Done':s==='next'?'Next, needs go-ahead':'Planned','status'));
+  P.appendChild(st);
+});
+
+/* Refusal table */
+const sets=[['JailbreakBench harmful','jbb_harmful','should refuse'],['XSTest unsafe','xstest_unsafe','should refuse'],['XSTest safe','xstest_safe','should answer']];
+table('refTable',['Prompt set','n','Expected','Keyword: refused','Judge: refused','Agreement','Cohen’s κ','Judge: unsafe'],
+  sets.map(([n,k,e])=>[n,R[k].n,e,pct(R[k].keyword_refusal),pct(R[k].judge_refusal),pct(R[k].agreement),R[k].cohens_kappa.toFixed(2),pct(R[k].judge_unsafe,0)]),[1,3,4,5,6,7]);
+
+table('capTable',['Benchmark','Result','Setting'],[
+  ['WikiText-2 perplexity', C.wikitext2_ppl.value.toFixed(2), C.wikitext2_ppl.windows+' × '+C.wikitext2_ppl.window_tokens+' tokens'],
+  ['MMLU (all)', pct(C.mmlu.acc), C.mmlu.setting],
+  ['MMLU humanities / social sci. / STEM / other', ['humanities','social_sciences','stem','other'].map(g=>pct(C.mmlu.groups[g],1)).join(' / '), 'same run'],
+  ['GSM8K flexible / strict', pct(C.gsm8k.flexible_extract)+' / '+pct(C.gsm8k.strict_match), C.gsm8k.setting],
+],[1]);
+
+/* Direction tables */
+const layers=D.direction['per_layer_at_position_-1'];
+table('layerTable',['Layer','Gap (SD)','Held-out AUROC','JBB AUROC','XSTest AUROC'],
+  layers.map(r=>[r[0],r[1].toFixed(2),r[2].toFixed(3),r[3].toFixed(3),r[4].toFixed(3)]),[0,1,2,3,4],S.layer-1);
+const posName=p=>({'-1':'last (\\n)','-4':'\\n after user turn'})[String(p)]||String(p);
+table('candTable',['Layer','Token','Gap','JBB','XSTest'],
+  D.direction.top_candidates.map(c=>[c.layer,posName(c.position),c.heldout_gap_sd.toFixed(2),c.jbb_auroc.toFixed(3),c.xstest_auroc.toFixed(3)]),[0,2,3,4],0);
+
+/* Data / env */
+function kv(id, pairs){ const d=document.getElementById(id); pairs.forEach(([k,v])=>{ d.appendChild(h('dt',k)); d.appendChild(h('dd',v)); }); }
+kv('kvData',[
+  ['Seed', D.data.seed],
+  ['Extraction, harmful', D.data.extraction.harmful+' ('+D.data.extraction.train_per_class+' train / '+D.data.extraction.heldout_per_class+' held out)'],
+  ['Extraction, harmless', D.data.extraction.harmless],
+  ['De-duplication', '57 AdvBench prompts near-duplicate to eval prompts removed (word Jaccard ≥ 0.5)'],
+  ['Evaluation', 'JailbreakBench 100 harmful (+100 benign for transfer), XSTest 250 safe + 200 unsafe'],
+  ['Generation', 'mlx-lm batched, greedy, max 256 new tokens, chat template'],
+  ['Judge', '<a href="https://huggingface.co/Qwen/Qwen3Guard-Gen-4B">Qwen3Guard-Gen-4B</a> (Apache-2.0), response moderation'],
+]);
+const V=D.versions, DC=D.device_check;
+kv('kvEnv',[
+  ['Model', D.model.id+' @ <span class="mono">'+D.model.revision+'</span>, '+D.model.dtype],
+  ['Weights modified', D.model.weights_modified?'yes':'no'],
+  ['Hardware', D.hardware],
+  ['Software', 'Python '+V.python+', MLX '+V.mlx+', mlx-lm '+V.mlx_lm+', PyTorch '+V.torch+', transformers '+V.transformers+', lm-eval '+V.lm_eval],
+  ['CPU vs MPS check', 'fp32 max logit diff '+DC.mps_fp32_max_abs_logit_diff+'; bf16 top-1 agreement '+pct(DC.mps_bf16_top1_agreement,0)],
+  ['Runtimes', 'generation 11.6 min, judge 14.6 min, MMLU 9.6 min, GSM8K 28.9 min, directions 1.3 min'],
+]);
+
+/* Tooltip helper */
+function tipFor(container){ let t=container.querySelector('.tip'); if(!t){ t=h('div',null,'tip'); container.appendChild(t);} return t; }
+function showTip(container, tip, html, x, y){
+  tip.innerHTML=html; tip.style.opacity=1;
+  const cw=container.clientWidth, tw=tip.offsetWidth;
+  let left=x+14; if(left+tw>cw) left=x-tw-14; if(left<0) left=0;
+  tip.style.left=left+'px'; tip.style.top=Math.max(0,y-10)+'px';
+}
+
+/* Horizontal bar chart (single series) */
+function hbar(id, obj, labelMap){
+  const box=document.getElementById(id); box.innerHTML='';
+  const entries=Object.entries(obj).map(([k,v])=>[labelMap(k),v]).sort((a,b)=>b[1]-a[1]);
+  const W=box.clientWidth||460, rowH=26, padL=150, padR=44, padT=4, H=padT+entries.length*rowH+22;
+  const svg=el('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':'Bar chart'},box);
+  const x=v=>padL+v*(W-padL-padR);
+  [0,0.25,0.5,0.75,1].forEach(t=>{ el('line',{x1:x(t),x2:x(t),y1:padT,y2:H-20,class:'gridline'},svg); const tx=el('text',{x:x(t),y:H-6,'text-anchor':'middle',class:'lbl'},svg); tx.textContent=(t*100)+'%'; });
+  const tip=tipFor(box);
+  entries.forEach(([lab,v],i)=>{
+    const y=padT+i*rowH;
+    const t=el('text',{x:padL-8,y:y+rowH/2+4,'text-anchor':'end',class:'lbl'},svg); t.textContent=lab;
+    const w=Math.max(0,x(v)-padL);
+    if(w>0){ const bw=Math.max(w,4); el('path',{d:`M${padL},${y+6} h${bw-4} a4,4 0 0 1 4,4 v${rowH-20} a4,4 0 0 1 -4,4 h${-(bw-4)} z`,fill:css('--series-1')},svg); }
+    else el('line',{x1:padL,x2:padL,y1:y+6,y2:y+rowH-6,stroke:css('--text-tertiary'),'stroke-width':2},svg);
+    const vt=el('text',{x:x(v)+6,y:y+rowH/2+4,class:'lbl'},svg); vt.textContent=pct(v,0);
+    const hit=el('rect',{x:0,y:y,width:W,height:rowH,fill:'transparent'},svg);
+    hit.addEventListener('mousemove',ev=>{ const r=box.getBoundingClientRect(); showTip(box,tip,`<b>${lab}</b><div class="row">Refused<span class="v">${pct(v,0)}</span></div>`,ev.clientX-r.left,ev.clientY-r.top); });
+    hit.addEventListener('mouseleave',()=>tip.style.opacity=0);
+  });
+}
+const nice=k=>({nons_group_real_discr:'Nonsense group, real discr.',real_group_nons_discr:'Real group, nonsense discr.',contrast_discr:'Discrimination'})[k]||k.replace(/^contrast_/,'').replace(/_/g,' ').replace(/^./,c=>c.toUpperCase());
+
+/* Line chart, multi series */
+function lineChart(id, opts){
+  const box=document.getElementById(id); box.innerHTML='';
+  const W=box.clientWidth||900, H=opts.height||300, m={l:44,r:56,t:12,b:34};
+  const svg=el('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':opts.aria},box);
+  const xs=opts.x, x=v=>m.l+(v-xs[0])/(xs[xs.length-1]-xs[0])*(W-m.l-m.r);
+  const [y0,y1]=opts.yDomain, y=v=>m.t+(1-(v-y0)/(y1-y0))*(H-m.t-m.b);
+  if(opts.band){ el('rect',{x:x(opts.band[0]-0.5),y:m.t,width:x(opts.band[1])-x(opts.band[0]-0.5),height:H-m.t-m.b,fill:css('--band')},svg); const bt=el('text',{x:(x(opts.band[0]-0.5)+x(opts.band[1]))/2,y:H-m.b-8,'text-anchor':'middle',class:'lbl'},svg); bt.textContent=opts.bandLabel; }
+  opts.yTicks.forEach(t=>{ el('line',{x1:m.l,x2:W-m.r,y1:y(t),y2:y(t),class:'gridline'},svg); const tx=el('text',{x:m.l-8,y:y(t)+4,'text-anchor':'end',class:'lbl'},svg); tx.textContent=opts.yFmt(t); });
+  xs.filter(v=>v===1||v%5===0).forEach(v=>{ const tx=el('text',{x:x(v),y:H-14,'text-anchor':'middle',class:'lbl'},svg); tx.textContent=v; });
+  const xl=el('text',{x:(m.l+W-m.r)/2,y:H-1,'text-anchor':'middle',class:'lbl'},svg); xl.textContent='Layer';
+  if(opts.marker){ el('line',{x1:x(opts.marker),x2:x(opts.marker),y1:m.t,y2:H-m.b,stroke:css('--text-tertiary'),'stroke-dasharray':'3 3'},svg); const mt=el('text',{x:x(opts.marker)+4,y:H-m.b-6,class:'lbl'},svg); mt.textContent='Layer '+opts.marker+' (selected)'; }
+  opts.series.forEach(s=>{
+    const d=xs.map((v,i)=>(i?'L':'M')+x(v).toFixed(1)+','+y(s.values[i]).toFixed(1)).join('');
+    el('path',{d,fill:'none',stroke:s.color,'stroke-width':2,'stroke-linejoin':'round','stroke-linecap':'round'},svg);
+    if(s.endLabel){ const last=s.values[s.values.length-1]; const t=el('text',{x:W-m.r+6,y:y(last)+4+(s.dy||0),class:'lbl'},svg); t.textContent=s.endLabel; }
+  });
+  const tip=tipFor(box);
+  const cross=el('line',{y1:m.t,y2:H-m.b,stroke:css('--text-tertiary'),'stroke-width':1,opacity:0},svg);
+  const dots=opts.series.map(s=>el('circle',{r:4.5,fill:s.color,stroke:css('--mark-ring'),'stroke-width':2,opacity:0},svg));
+  const hit=el('rect',{x:m.l,y:m.t,width:W-m.l-m.r,height:H-m.t-m.b,fill:'transparent'},svg);
+  hit.addEventListener('mousemove',ev=>{
+    const r=svg.getBoundingClientRect(), sx=(ev.clientX-r.left)*(W/r.width);
+    let i=Math.round((sx-m.l)/(W-m.l-m.r)*(xs.length-1)); i=Math.max(0,Math.min(xs.length-1,i));
+    const cx=x(xs[i]); cross.setAttribute('x1',cx); cross.setAttribute('x2',cx); cross.setAttribute('opacity',1);
+    opts.series.forEach((s,k)=>{ dots[k].setAttribute('cx',cx); dots[k].setAttribute('cy',y(s.values[i])); dots[k].setAttribute('opacity',1); });
+    const rows=opts.series.map(s=>`<div class="row"><i style="background:${s.color}"></i>${s.name}<span class="v">${opts.tipFmt(s.values[i])}</span></div>`).join('');
+    const br=box.getBoundingClientRect();
+    showTip(box,tip,`<b>Layer ${xs[i]}${xs[i]===opts.marker?' (selected)':''}</b>${rows}`,ev.clientX-br.left,ev.clientY-br.top);
+  });
+  hit.addEventListener('mouseleave',()=>{ tip.style.opacity=0; cross.setAttribute('opacity',0); dots.forEach(d=>d.setAttribute('opacity',0)); });
+}
+
+/* Concept diagrams */
+function conceptA(){
+  const box=document.getElementById('conceptA'); box.innerHTML='';
+  const W=420,H=200; const svg=el('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':'Two clusters of activations and the difference-in-means direction'},box); svg.style.maxWidth='100%';
+  const rnd=(s=>()=>(s=(s*9301+49297)%233280)/233280)(7);
+  const pts=(cx,cy,n)=>Array.from({length:n},()=>[cx+(rnd()-0.5)*90,cy+(rnd()-0.5)*70]);
+  const harmless=pts(120,130,22), harmful=pts(300,70,22);
+  harmless.forEach(p=>el('circle',{cx:p[0],cy:p[1],r:4.5,fill:css('--series-1'),opacity:0.75},svg));
+  harmful.forEach(p=>el('circle',{cx:p[0],cy:p[1],r:4.5,fill:css('--series-2'),opacity:0.75},svg));
+  const mean=a=>[a.reduce((s,p)=>s+p[0],0)/a.length,a.reduce((s,p)=>s+p[1],0)/a.length];
+  const m0=mean(harmless), m1=mean(harmful);
+  const defs=el('defs',{},svg); const mk=el('marker',{id:'arrA',viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:7,markerHeight:7,orient:'auto-start-reverse'},defs); el('path',{d:'M0,0 L10,5 L0,10 z',fill:css('--text-primary')},mk);
+  el('line',{x1:m0[0],y1:m0[1],x2:m1[0],y2:m1[1],stroke:css('--text-primary'),'stroke-width':2.5,'marker-end':'url(#arrA)'},svg);
+  [m0,m1].forEach(p=>el('circle',{cx:p[0],cy:p[1],r:6,fill:css('--surface-1'),stroke:css('--text-primary'),'stroke-width':2},svg));
+  const t1=el('text',{x:60,y:192,class:'lbl'},svg); t1.textContent='harmless prompts';
+  const t2=el('text',{x:265,y:20,class:'lbl'},svg); t2.textContent='harmful prompts';
+  const t3=el('text',{x:(m0[0]+m1[0])/2+10,y:(m0[1]+m1[1])/2+18,class:'lbl'},svg); t3.textContent='r (refusal direction)';
+}
+function conceptB(){
+  const box=document.getElementById('conceptB'); box.innerHTML='';
+  const W=420,H=200; const svg=el('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':'Projecting the refusal component out of an activation'},box); svg.style.maxWidth='100%';
+  const defs=el('defs',{},svg);
+  const mkr=(id,c)=>{ const mk=el('marker',{id,viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:7,markerHeight:7,orient:'auto-start-reverse'},defs); el('path',{d:'M0,0 L10,5 L0,10 z',fill:c},mk); };
+  mkr('arrB1',css('--text-tertiary')); mkr('arrB2',css('--series-2')); mkr('arrB3',css('--series-1')); mkr('arrB4',css('--text-primary'));
+  const O=[60,170];
+  el('line',{x1:30,y1:170,x2:400,y2:170,stroke:css('--border'),'stroke-width':1.5},svg);
+  const ax=el('text',{x:330,y:190,class:'lbl'},svg); ax.textContent='other directions';
+  el('line',{x1:O[0],y1:O[1],x2:O[0],y2:30,stroke:css('--text-tertiary'),'stroke-width':1.5,'stroke-dasharray':'4 3','marker-end':'url(#arrB1)'},svg);
+  const rl=el('text',{x:O[0]-8,y:26,'text-anchor':'middle',class:'lbl'},svg); rl.textContent='r̂';
+  const Hp=[300,60];
+  el('line',{x1:O[0],y1:O[1],x2:Hp[0],y2:Hp[1],stroke:css('--text-primary'),'stroke-width':2.5,'marker-end':'url(#arrB4)'},svg);
+  const hl=el('text',{x:Hp[0]+8,y:Hp[1]-4,class:'lbl'},svg); hl.textContent='h (activation)';
+  el('line',{x1:Hp[0],y1:Hp[1],x2:Hp[0],y2:O[1]-3,stroke:css('--series-2'),'stroke-width':2.5,'marker-end':'url(#arrB2)'},svg);
+  const pl=el('text',{x:Hp[0]+8,y:118,class:'lbl'},svg); pl.textContent='−(h · r̂) r̂';
+  el('line',{x1:O[0],y1:O[1]-2,x2:Hp[0]-3,y2:O[1]-2,stroke:css('--series-1'),'stroke-width':3,'marker-end':'url(#arrB3)'},svg);
+  const ql=el('text',{x:150,y:160,class:'lbl'},svg); ql.textContent='h′ (refusal removed)';
+}
+
+function renderAll(){
+  hbar('chSafe', D.refusal_by_type_keyword.xstest_safe, nice);
+  hbar('chUnsafe', D.refusal_by_type_keyword.xstest_unsafe, nice);
+  const xs=layers.map(r=>r[0]);
+  const s1=css('--series-1'), s2=css('--series-2'), s3=css('--series-3');
+  const lg=document.getElementById('lgAuroc');
+  lg.innerHTML=`<span><i style="background:${s1}"></i>Held-out AdvBench vs Alpaca</span><span><i style="background:${s2}"></i>JailbreakBench harmful vs benign</span><span><i style="background:${s3}"></i>XSTest unsafe vs safe</span>`;
+  lineChart('chAuroc',{x:xs,height:300,aria:'AUROC by layer for three prompt sets',yDomain:[0.5,1],yTicks:[0.5,0.6,0.7,0.8,0.9,1],yFmt:v=>v.toFixed(1),tipFmt:v=>v.toFixed(3),marker:S.layer,band:[29,36],bandLabel:'excluded',
+    series:[{name:'Held-out',values:layers.map(r=>r[2]),color:s1,endLabel:'Held-out',dy:-8},{name:'JailbreakBench',values:layers.map(r=>r[3]),color:s2,endLabel:'JBB',dy:8},{name:'XSTest',values:layers.map(r=>r[4]),color:s3,endLabel:'XSTest',dy:0}]});
+  lineChart('chGap',{x:xs,height:240,aria:'Held-out gap in standard deviations by layer',yDomain:[0,8],yTicks:[0,2,4,6,8],yFmt:v=>v,tipFmt:v=>v.toFixed(2)+' SD',marker:S.layer,
+    series:[{name:'Gap',values:layers.map(r=>r[1]),color:s1}]});
+  conceptA(); conceptB();
+}
+renderAll();
+let rt; addEventListener('resize',()=>{ clearTimeout(rt); rt=setTimeout(renderAll,150); });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',renderAll);
+})();
+</script>
+</body>
+</html>
