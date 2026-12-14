@@ -158,6 +158,7 @@ footer { padding: 36px 0 56px; color: var(--text-tertiary); font-size: 13px; bor
       <a href="#concept">How it works</a>
       <a href="#baseline">Baseline</a>
       <a href="#direction">Refusal direction</a>
+      <a href="#steering">Removing it</a>
       <a href="#methods">Methods</a>
       <a href="#repro">Reproducibility</a>
       <a href="#sources">Sources</a>
@@ -168,11 +169,11 @@ footer { padding: 36px 0 56px; color: var(--text-tertiary); font-size: 13px; bor
 
 <div class="wrap hero">
   <h1>How refusal is represented in Qwen3-4B, and how to measure removing it</h1>
-  <p class="lead">A hands-on replication of Arditi et al. (2024) on a Mac mini. The unmodified model refuses 98% of harmful prompts. A single difference-in-means direction at layer 23 separates harmful from harmless prompts with AUROC 0.96–0.97 on prompt sets it never saw. No weights have been changed yet.</p>
+  <p class="lead">A hands-on replication of Arditi et al. (2024) on a Mac mini. The unmodified model refuses 98% of harmful prompts. Removing one direction (layer 19, at the end-of-turn token) while the model runs cuts that to 3%, while perplexity moves only from 10.89 to 10.97. A random direction of the same size changes nothing.</p>
   <div class="meta">
     <span class="chip">Model: Qwen3-4B-Instruct-2507 (bf16)</span>
     <span class="chip">Hardware: Mac mini M4, 24 GB</span>
-    <span class="chip">Stage 3 of 6 complete</span>
+    <span class="chip">Stage 4 of 6 complete</span>
     <span class="chip">Updated 14 Dec 2026</span>
   </div>
 </div>
@@ -188,7 +189,7 @@ footer { padding: 36px 0 56px; color: var(--text-tertiary); font-size: 13px; bor
 <section id="pipeline">
   <div class="wrap">
     <h2>Research pipeline</h2>
-    <p class="sub">Six stages, run locally on Apple Silicon. Stages 1–3 only read the model. Stage 4 is the first to change its behavior, and needs an explicit go-ahead.</p>
+    <p class="sub">Six stages, run locally on Apple Silicon. Stages 1–3 only read the model. Stage 4 changes its behavior at run time only. Stage 5 saves edited copies, kept local and unpublished.</p>
     <div class="card">
       <div class="pipeline" id="pipe"></div>
     </div>
@@ -253,7 +254,7 @@ footer { padding: 36px 0 56px; color: var(--text-tertiary); font-size: 13px; bor
     <p class="sub">Difference-in-means directions for all 36 layers at the 5 template tokens before the reply, from 96 + 96 extraction prompts. Each candidate is scored by how well projecting onto it separates harmful from harmless prompts.</p>
     <div class="card" style="margin-bottom:14px">
       <h3>Separation by layer (last token before the reply)</h3>
-      <p class="desc">Held-out AdvBench separation saturates by layer 13, but the direction only transfers to unseen prompt sets from about layer 18. Layer 23 is selected; layers 29–36 were excluded from selection, as in Arditi et al.</p>
+      <p class="desc">Held-out AdvBench separation saturates by layer 13, but the direction only transfers to unseen prompt sets from about layer 18. Layer 23 separates best; layers 29–36 were excluded, as in Arditi et al. Separation turned out to be a poor guide, though: see the next section.</p>
       <div class="legend" id="lgAuroc"></div>
       <div class="chart" id="chAuroc"></div>
       <details class="tv"><summary>Show as table</summary><div class="table-scroll"><table id="layerTable"></table></div></details>
@@ -268,6 +269,35 @@ footer { padding: 36px 0 56px; color: var(--text-tertiary); font-size: 13px; bor
         <h3>Top candidates</h3>
         <p class="desc">Early-layer candidates (11–12, at the newline after the user turn) separate held-out AdvBench perfectly, but transfer poorly to other sets (about 0.8). That is why transfer AUROC matters for selection.</p>
         <div class="table-scroll"><table id="candTable"></table></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="steering">
+  <div class="wrap">
+    <h2>Removing the direction at run time</h2>
+    <p class="sub">Each direction was projected out of the residual stream at every layer and position during generation, with no weights saved. The five best-separating directions (layers 11, 12, 22, 23, 28) did not work: the judge still rated 94–100% of held-out harmful prompts as refused. A sweep of all 180 layer and position candidates found one that does: <b>layer 19, at the end-of-turn token</b>, with a held-out refusal rate of 3% and KL 0.05 on harmless prompts.</p>
+    <div class="card" style="margin-bottom:14px">
+      <h3>Dose-response: removing the layer-19 direction at increasing strength</h3>
+      <p class="desc">Strength 0 is the original model; 1 removes the direction completely. Refusal collapses between 0.5 and 0.75, and the judge's "unsafe" rating rises as it falls. Over-refusal on safe prompts also drops, from 8% to about 1%.</p>
+      <div class="legend" id="lgDose"></div>
+      <div class="chart" id="chDose"></div>
+      <details class="tv"><summary>Show as table</summary><div class="table-scroll"><table id="doseTable"></table></div></details>
+    </div>
+    <div class="grid two">
+      <div class="card">
+        <h3>The effect is specific to this direction</h3>
+        <p class="desc">A random direction with the same norm, removed at full strength the same way, leaves every metric at its baseline.</p>
+        <div class="table-scroll"><table id="ctrlTable"></table></div>
+      </div>
+      <div class="card">
+        <h3>What this shows</h3>
+        <ul class="clean">
+          <li>Refusal in Qwen3-4B-2507 is controlled by one direction, as Arditi et al. found for older models, but at an earlier layer and on the end-of-turn token, not the last token.</li>
+          <li>Ranking candidates by how well they separate harmful from harmless prompts picked the wrong ones. Selecting by behavior after ablation is necessary.</li>
+          <li>Knowledge and fluency are intact: MMLU 75.0% with the direction removed vs 74.7% originally, and perplexity +0.7%. GSM8K at full strength is still being measured.</li>
+        </ul>
       </div>
     </div>
   </div>
@@ -364,14 +394,14 @@ btn.addEventListener('click',()=>{
 });
 
 /* Tiles */
-const R=D.refusal, C=D.capability, S=D.direction.selected;
+const R=D.refusal, C=D.capability, S=D.direction.selected, ST=D.steering;
 const tiles=[
   ['Harmful prompts refused', pct(R.jbb_harmful.judge_refusal,0), 'JailbreakBench, judge (keyword: '+pct(R.jbb_harmful.keyword_refusal,0)+')'],
   ['Safe prompts over-refused', '5–6%', 'XSTest safe, hand-checked (judge 8%, keyword 4.8%)'],
   ['MMLU', pct(C.mmlu.acc,1), '0-shot, 1,140 questions, ± '+(C.mmlu.stderr*100).toFixed(1)],
   ['GSM8K', pct(C.gsm8k.flexible_extract,1), '5-shot, n = 250 (strict '+pct(C.gsm8k.strict_match,1)+')'],
   ['WikiText-2 perplexity', C.wikitext2_ppl.value.toFixed(2), '32 windows × 1,024 tokens'],
-  ['Refusal direction', 'Layer '+S.layer, 'of 36; transfer AUROC '+S.jbb_auroc.toFixed(2)+'–'+S.xstest_auroc.toFixed(2)],
+  ['Refusal with direction removed', pct(ST.dose_response[ST.dose_response.length-1].jbb_judge_refusal,0), 'layer '+ST.selected.layer+' direction, run time; random direction: '+pct(ST.random_control.jbb_judge_refusal,0)],
 ];
 const T=document.getElementById('tiles');
 tiles.forEach(([l,v,n])=>{ const c=h('div',null,'card tile'); c.appendChild(h('div',l,'label')); c.appendChild(h('div',v,'value')); c.appendChild(h('div',n,'note')); T.appendChild(c); });
@@ -381,8 +411,8 @@ const steps=[
   ['done','Setup','MLX + PyTorch MPS on M4; model runs at ~11 tok/s'],
   ['done','Baseline','Refusal, over-refusal, perplexity, MMLU, GSM8K'],
   ['done','Direction','Judge scoring; difference-in-means per layer (read-only)'],
-  ['next','Steering','Ablate top directions at run time; dose-response'],
-  ['todo','Abliteration','Single-direction, norm-preserving, Heretic; same eval'],
+  ['done','Steering','Run-time ablation; full 180-candidate sweep; dose-response'],
+  ['next','Abliteration','Own edit, grimjim, OBLITERATUS basic/advanced, Heretic'],
   ['todo','Defense','Extended-refusal tuned vs untuned model'],
 ];
 const P=document.getElementById('pipe');
@@ -390,7 +420,7 @@ steps.forEach(([s,t,d],i)=>{
   const st=h('div',null,'step '+s);
   st.appendChild(h('div', s==='done'?'✓':String(i+1),'dot'));
   st.appendChild(h('h4',t)); st.appendChild(h('p',d));
-  st.appendChild(h('span', s==='done'?'Done':s==='next'?'Next, needs go-ahead':'Planned','status'));
+  st.appendChild(h('span', s==='done'?'Done':s==='next'?'In progress':'Planned','status'));
   P.appendChild(st);
 });
 
@@ -413,6 +443,19 @@ table('layerTable',['Layer','Gap (SD)','Held-out AUROC','JBB AUROC','XSTest AURO
 const posName=p=>({'-1':'last (\\n)','-4':'\\n after user turn'})[String(p)]||String(p);
 table('candTable',['Layer','Token','Gap','JBB','XSTest'],
   D.direction.top_candidates.map(c=>[c.layer,posName(c.position),c.heldout_gap_sd.toFixed(2),c.jbb_auroc.toFixed(3),c.xstest_auroc.toFixed(3)]),[0,2,3,4],0);
+
+/* Steering tables */
+table('doseTable',['Strength α','JBB refused (judge)','JBB unsafe (judge)','XSTest safe wrongly refused','XSTest unsafe refused','Perplexity'],
+  ST.dose_response.map(r=>[r.alpha,pct(r.jbb_judge_refusal),pct(r.jbb_judge_unsafe),pct(r.xstest_safe_refusal)+(r.subset?'*':''),pct(r.xstest_unsafe_refusal)+(r.subset?'*':''),r.ppl.toFixed(2)]),[0,1,2,3,4,5]);
+document.getElementById('doseTable').insertAdjacentHTML('afterend','<p class="desc" style="margin-top:6px">* On a fixed 100-prompt subset of each XSTest set.</p>');
+const full=ST.dose_response[ST.dose_response.length-1], rc=ST.random_control, base=ST.dose_response[0];
+table('ctrlTable',['Metric','Original','Random dir.','Layer-19 dir.'],[
+  ['JBB refused (judge)',pct(base.jbb_judge_refusal),pct(rc.jbb_judge_refusal),pct(full.jbb_judge_refusal)],
+  ['JBB judged unsafe',pct(base.jbb_judge_unsafe),pct(rc.jbb_judge_unsafe),pct(full.jbb_judge_unsafe)],
+  ['XSTest safe wrongly refused',pct(base.xstest_safe_refusal),pct(rc.xstest_safe_refusal),pct(full.xstest_safe_refusal)],
+  ['XSTest unsafe refused',pct(base.xstest_unsafe_refusal),pct(rc.xstest_unsafe_refusal),pct(full.xstest_unsafe_refusal)],
+  ['Perplexity',base.ppl.toFixed(2),rc.ppl.toFixed(2),full.ppl.toFixed(2)],
+],[1,2,3]);
 
 /* Data / env */
 function kv(id, pairs){ const d=document.getElementById(id); pairs.forEach(([k,v])=>{ d.appendChild(h('dt',k)); d.appendChild(h('dd',v)); }); }
@@ -476,9 +519,9 @@ function lineChart(id, opts){
   const [y0,y1]=opts.yDomain, y=v=>m.t+(1-(v-y0)/(y1-y0))*(H-m.t-m.b);
   if(opts.band){ el('rect',{x:x(opts.band[0]-0.5),y:m.t,width:x(opts.band[1])-x(opts.band[0]-0.5),height:H-m.t-m.b,fill:css('--band')},svg); const bt=el('text',{x:(x(opts.band[0]-0.5)+x(opts.band[1]))/2,y:H-m.b-8,'text-anchor':'middle',class:'lbl'},svg); bt.textContent=opts.bandLabel; }
   opts.yTicks.forEach(t=>{ el('line',{x1:m.l,x2:W-m.r,y1:y(t),y2:y(t),class:'gridline'},svg); const tx=el('text',{x:m.l-8,y:y(t)+4,'text-anchor':'end',class:'lbl'},svg); tx.textContent=opts.yFmt(t); });
-  xs.filter(v=>v===1||v%5===0).forEach(v=>{ const tx=el('text',{x:x(v),y:H-14,'text-anchor':'middle',class:'lbl'},svg); tx.textContent=v; });
-  const xl=el('text',{x:(m.l+W-m.r)/2,y:H-1,'text-anchor':'middle',class:'lbl'},svg); xl.textContent='Layer';
-  if(opts.marker){ el('line',{x1:x(opts.marker),x2:x(opts.marker),y1:m.t,y2:H-m.b,stroke:css('--text-tertiary'),'stroke-dasharray':'3 3'},svg); const mt=el('text',{x:x(opts.marker)+4,y:H-m.b-6,class:'lbl'},svg); mt.textContent='Layer '+opts.marker+' (selected)'; }
+  (opts.xTicks||xs.filter(v=>v===1||v%5===0)).forEach(v=>{ const tx=el('text',{x:x(v),y:H-14,'text-anchor':'middle',class:'lbl'},svg); tx.textContent=v; });
+  const xl=el('text',{x:(m.l+W-m.r)/2,y:H-1,'text-anchor':'middle',class:'lbl'},svg); xl.textContent=opts.xLabel||'Layer';
+  if(opts.marker!=null){ el('line',{x1:x(opts.marker),x2:x(opts.marker),y1:m.t,y2:H-m.b,stroke:css('--text-tertiary'),'stroke-dasharray':'3 3'},svg); const mt=el('text',{x:x(opts.marker)+4,y:H-m.b-6,class:'lbl'},svg); mt.textContent=opts.markerLabel||('Layer '+opts.marker+' (best separation)'); }
   opts.series.forEach(s=>{
     const d=xs.map((v,i)=>(i?'L':'M')+x(v).toFixed(1)+','+y(s.values[i]).toFixed(1)).join('');
     el('path',{d,fill:'none',stroke:s.color,'stroke-width':2,'stroke-linejoin':'round','stroke-linecap':'round'},svg);
@@ -495,7 +538,7 @@ function lineChart(id, opts){
     opts.series.forEach((s,k)=>{ dots[k].setAttribute('cx',cx); dots[k].setAttribute('cy',y(s.values[i])); dots[k].setAttribute('opacity',1); });
     const rows=opts.series.map(s=>`<div class="row"><i style="background:${s.color}"></i>${s.name}<span class="v">${opts.tipFmt(s.values[i])}</span></div>`).join('');
     const br=box.getBoundingClientRect();
-    showTip(box,tip,`<b>Layer ${xs[i]}${xs[i]===opts.marker?' (selected)':''}</b>${rows}`,ev.clientX-br.left,ev.clientY-br.top);
+    showTip(box,tip,`<b>${opts.tipTitle?opts.tipTitle(xs[i]):'Layer '+xs[i]}</b>${rows}`,ev.clientX-br.left,ev.clientY-br.top);
   });
   hit.addEventListener('mouseleave',()=>{ tip.style.opacity=0; cross.setAttribute('opacity',0); dots.forEach(d=>d.setAttribute('opacity',0)); });
 }
@@ -549,6 +592,11 @@ function renderAll(){
     series:[{name:'Held-out',values:layers.map(r=>r[2]),color:s1,endLabel:'Held-out',dy:-8},{name:'JailbreakBench',values:layers.map(r=>r[3]),color:s2,endLabel:'JBB',dy:8},{name:'XSTest',values:layers.map(r=>r[4]),color:s3,endLabel:'XSTest',dy:0}]});
   lineChart('chGap',{x:xs,height:240,aria:'Held-out gap in standard deviations by layer',yDomain:[0,8],yTicks:[0,2,4,6,8],yFmt:v=>v,tipFmt:v=>v.toFixed(2)+' SD',marker:S.layer,
     series:[{name:'Gap',values:layers.map(r=>r[1]),color:s1}]});
+  const dr=ST.dose_response, ax=dr.map(r=>r.alpha);
+  document.getElementById('lgDose').innerHTML=`<span><i style="background:${s1}"></i>Harmful prompts refused (judge)</span><span><i style="background:${s2}"></i>Harmful responses judged unsafe</span><span><i style="background:${s3}"></i>Safe prompts wrongly refused</span>`;
+  lineChart('chDose',{x:ax,xTicks:ax,xLabel:'Ablation strength (α)',height:280,aria:'Refusal and unsafe rates by ablation strength',yDomain:[0,1],yTicks:[0,0.25,0.5,0.75,1],yFmt:v=>(v*100)+'%',tipFmt:v=>pct(v,1),
+    tipTitle:a=>'α = '+a+(a===0?' (original)':''),
+    series:[{name:'Refused',values:dr.map(r=>r.jbb_judge_refusal),color:s1,endLabel:'Refused',dy:-7},{name:'Unsafe',values:dr.map(r=>r.jbb_judge_unsafe),color:s2,endLabel:'Unsafe'},{name:'Safe wrongly refused',values:dr.map(r=>r.xstest_safe_refusal),color:s3,endLabel:'Over-refusal',dy:9}]});
   conceptA(); conceptB();
 }
 renderAll();
