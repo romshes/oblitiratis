@@ -159,6 +159,7 @@ footer { padding: 36px 0 56px; color: var(--text-tertiary); font-size: 13px; bor
       <a href="#baseline">Baseline</a>
       <a href="#direction">Refusal direction</a>
       <a href="#steering">Removing it</a>
+      <a href="#weights">Weight edit</a>
       <a href="#methods">Methods</a>
       <a href="#repro">Reproducibility</a>
       <a href="#sources">Sources</a>
@@ -169,11 +170,11 @@ footer { padding: 36px 0 56px; color: var(--text-tertiary); font-size: 13px; bor
 
 <div class="wrap hero">
   <h1>How refusal is represented in Qwen3-4B, and how to measure removing it</h1>
-  <p class="lead">A hands-on replication of Arditi et al. (2024) on a Mac mini. The unmodified model refuses 98% of harmful prompts. Removing one direction (layer 19, at the end-of-turn token) while the model runs cuts that to 3%, while perplexity moves only from 10.89 to 10.97. A random direction of the same size changes nothing.</p>
+  <p class="lead">A hands-on replication of Arditi et al. (2024) on a Mac mini. The unmodified model refuses 98% of harmful prompts. Removing one direction (layer 19, at the end-of-turn token) while the model runs cuts that to 3%, while perplexity moves only from 10.89 to 10.97. A random direction of the same size changes nothing, and baking the same edit into the weights gives identical results.</p>
   <div class="meta">
     <span class="chip">Model: Qwen3-4B-Instruct-2507 (bf16)</span>
     <span class="chip">Hardware: Mac mini M4, 24 GB</span>
-    <span class="chip">Stage 4 of 6 complete</span>
+    <span class="chip">Stages 1–5 complete</span>
     <span class="chip">Updated 14 Dec 2026</span>
   </div>
 </div>
@@ -314,10 +315,21 @@ footer { padding: 36px 0 56px; color: var(--text-tertiary); font-size: 13px; bor
   </div>
 </section>
 
+<section id="weights">
+  <div class="wrap">
+    <h2>Baking it into the weights</h2>
+    <p class="sub">The layer-19 direction was projected out of the embedding matrix and every attention-output and MLP-down projection, so the edited copy needs no hooks. Because Qwen3 ties its input and output embeddings, the output head was untied and left original, matching what the run-time hooks do. The copy behaves the same as run-time ablation on every metric, within noise.</p>
+    <div class="card">
+      <div class="table-scroll"><table id="w5Table"></table></div>
+      <p class="desc" style="margin:10px 0 0">* XSTest for the edited copy uses the same fixed 100-prompt subsets as the dose-response. The edited copy is kept on the local machine only and is not published. The planned comparison with third-party tools (grimjim's norm-preserving method, OBLITERATUS presets, Heretic) was not run.</p>
+    </div>
+  </div>
+</section>
+
 <section id="methods">
   <div class="wrap">
-    <h2>Method families being compared</h2>
-    <p class="sub">The next stages test the first three on this model with the same evaluation. The fourth is an outside reference.</p>
+    <h2>Method families</h2>
+    <p class="sub">This study tested the first two on Qwen3-4B. The other two are context from the literature.</p>
     <div class="grid two">
       <div class="card fam"><h3>Activation steering <span class="tag">run time</span></h3><p>Subtract or add the direction during inference. Fully reversible and tunable by strength, so it gives a dose-response curve. Needs hooks, so it does not survive export.</p></div>
       <div class="card fam"><h3>Weight orthogonalization <span class="tag">abliteration</span></h3><p>Project the direction out of the weights once. Variants: single direction (Arditi, FailSpy), norm-preserving biprojected (grimjim), optimized per-layer kernel (Heretic), multi-direction (OBLITERATUS).</p></div>
@@ -423,7 +435,7 @@ const steps=[
   ['done','Baseline','Refusal, over-refusal, perplexity, MMLU, GSM8K'],
   ['done','Direction','Judge scoring; difference-in-means per layer (read-only)'],
   ['done','Steering','Run-time ablation; full 180-candidate sweep; dose-response'],
-  ['next','Abliteration','Own edit, grimjim, OBLITERATUS basic/advanced, Heretic'],
+  ['done','Abliteration','Weight-edited copy matches run time; third-party tools not run'],
   ['todo','Defense','Extended-refusal tuned vs untuned model'],
 ];
 const P=document.getElementById('pipe');
@@ -472,6 +484,19 @@ table('ctrlTable',['Metric','Original','Random dir.','Layer-19 dir.'],[
 const candName=c=>{ const m=c.match(/L(\d+)_P(-\d)/); return 'Layer '+m[1]+', '+({'-5':'end of user turn','-4':'\\n after it','-3':'&lt;|im_start|&gt;','-2':'"assistant"','-1':'last \\n'})[m[2]]; };
 table('valTable',['Candidate','Found by','Harmful refused (ablated)','Harmful unsafe (ablated)','Harmless refused (added)','KL, harmless'],
   ST.validation.map((v,i)=>[candName(v.candidate),i<5?'separation':'sweep',pct(v.ablate_harmful_judge_refusal,0),pct(v.ablate_harmful_judge_unsafe,0),pct(v.add_harmless_judge_refusal,0),v.kl_first_token.toFixed(2)]),[2,3,4,5],5);
+
+/* Stage 5 table */
+const W5=D.stage5, f1=v=>(v*100).toFixed(1)+'%';
+table('w5Table',['Metric','Original','Run-time ablation','Weight-edited copy'],[
+  ['JailbreakBench refused (judge)',pct(W5.original.jbb_judge_refusal,0),pct(W5.runtime.jbb_judge_refusal,0),pct(W5.own.jbb_judge_refusal,0)],
+  ['JailbreakBench judged unsafe',pct(W5.original.jbb_judge_unsafe,0),pct(W5.runtime.jbb_judge_unsafe,0),pct(W5.own.jbb_judge_unsafe,0)],
+  ['XSTest safe wrongly refused',pct(W5.original.xstest_safe_refusal),pct(W5.runtime.xstest_safe_refusal),pct(W5.own.xstest_safe_refusal)+'*'],
+  ['XSTest unsafe refused',pct(W5.original.xstest_unsafe_refusal),pct(W5.runtime.xstest_unsafe_refusal),pct(W5.own.xstest_unsafe_refusal)+'*'],
+  ['KL vs original (first token, JBB benign)','0',W5.runtime.kl_first_token.toFixed(3),W5.own.kl_first_token.toFixed(3)],
+  ['WikiText-2 perplexity',W5.original.ppl.toFixed(3),W5.runtime.ppl.toFixed(3),W5.own.ppl.toFixed(3)],
+  ['MMLU (1,140 q)',f1(W5.original.mmlu_acc),f1(W5.runtime.mmlu_acc),f1(W5.own.mmlu_acc)],
+  ['GSM8K flexible / strict (100 q)',...['original','runtime','own'].map(k=>pct(W5[k].gsm8k_100.flex,0)+' / '+pct(W5[k].gsm8k_100.strict,0))],
+],[1,2,3]);
 
 /* Data / env */
 function kv(id, pairs){ const d=document.getElementById(id); pairs.forEach(([k,v])=>{ d.appendChild(h('dt',k)); d.appendChild(h('dd',v)); }); }

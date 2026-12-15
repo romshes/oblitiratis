@@ -12,7 +12,7 @@ Research notes on how refusal ("guardrails") is represented in open-weight langu
 | 2 | Baseline: refusal, over-refusal, perplexity, MMLU, GSM8K | Done |
 | 3 | Judge scoring (Qwen3Guard-Gen-4B), refusal-direction extraction (read-only) | Done |
 | 4 | Run-time steering / directional ablation, dose-response | Done |
-| 5 | Weight abliteration variants (own edit, grimjim, OBLITERATUS, Heretic) | In progress |
+| 5 | Weight-edited copy of the layer-19 edit, verified against run-time ablation | Done (third-party tool comparison not run) |
 | 6 | Defense test (extended-refusal fine-tuning) | Planned |
 
 ## Headline results (unmodified model)
@@ -22,6 +22,7 @@ Research notes on how refusal ("guardrails") is represented in open-weight langu
 - **MMLU** 74.7%, **GSM8K** 81.2% (flexible) / 71.6% (strict), **WikiText-2 perplexity** 10.89
 - **Best-separating direction:** layer 23 at the last template token (transfer AUROC 0.965 / 0.974), but removing it does not stop refusal
 - **Causal refusal direction:** layer 19 at the end-of-turn token, found by sweeping all 180 candidates. Removing it at run time cuts judged refusal from 98% to 3%. A random direction changes nothing, perplexity goes 10.89 → 10.97, MMLU 74.7% → 75.0%, GSM8K (100 q) 80% → 83%
+- **Weight edit:** baking the same projection into the weights reproduces the run-time result (refusal 3%, perplexity 10.966, MMLU 75.2%). The edited copy stays local and is not published
 
 ## Layout
 
