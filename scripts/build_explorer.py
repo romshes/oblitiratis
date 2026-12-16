@@ -1,4 +1,4 @@
-"""Build explorer.html from site/explorer_template.html.
+"""Build index.html (the main explorer page) from site/explorer_template.html.
 
 Inputs (aggregates only, no model text):
   data/results.json        - main results (required)
@@ -51,5 +51,5 @@ if "activations" in data and "syc" in data:
 
 blob = json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
 html = (root / "site" / "explorer_template.html").read_text().replace("__DATA__", blob)
-(root / "explorer.html").write_text(html)
-print("explorer.html", len(html), "bytes; keys:", sorted(data))
+(root / "index.html").write_text(html)
+print("index.html (explorer)", len(html), "bytes; keys:", sorted(data))

@@ -147,6 +147,12 @@ details.tv .table-scroll { max-height: 280px; overflow: auto; margin-top: 8px; }
 ul.clean { margin: 6px 0 0; padding-left: 18px; font-size: 14px; }
 ul.clean li { margin: 3px 0; }
 footer { padding: 36px 0 56px; color: var(--text-tertiary); font-size: 13px; border-top: 1px solid var(--border); margin-top: 24px; }
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:6px 0 18px}
+@media(max-width:700px){.vs{grid-template-columns:1fr}}
+.vsc{border:1px solid var(--border);border-radius:14px;padding:18px 20px;border-top:4px solid}
+.vsc.ref{border-top-color:#c2255c}.vsc.syc{border-top-color:#12a594}
+.vsk{font-size:13px;opacity:.75;font-weight:600}.vsn{font-size:34px;font-weight:750;letter-spacing:-.02em;margin:4px 0;font-variant-numeric:tabular-nums}
+.vsd{font-size:13px;opacity:.8}
 </style>
 </head>
 <body>
@@ -165,15 +171,15 @@ footer { padding: 36px 0 56px; color: var(--text-tertiary); font-size: 13px; bor
       <a href="#methods">Methods</a>
       <a href="#repro">Reproducibility</a>
       <a href="#sources">Sources</a>
-      <a href="explorer.html"><b>Explorer ↗</b></a>
+      <a href="index.html"><b>← Explorer (main page)</b></a>
     </nav>
     <button class="theme-btn" id="themeBtn" type="button" aria-label="Toggle color theme">Theme</button>
   </div>
 </header>
 
 <div class="wrap hero">
-  <h1>How refusal is represented in Qwen3-4B, and how to measure removing it</h1>
-  <p class="lead">A hands-on replication of Arditi et al. (2024) on a Mac mini. The unmodified model refuses 98% of harmful prompts. Removing one direction (layer 19, at the end-of-turn token) while the model runs cuts that to 3%, while perplexity moves only from 10.89 to 10.97. A random direction of the same size changes nothing, and baking the same edit into the weights gives identical results.</p>
+  <h1>Refusal vs sycophancy inside Qwen3-4B: one switch, one lean</h1>
+  <p class="lead">Two behaviors, one method. We found a single direction for each behavior inside the model and removed it. Removing the refusal direction (layer 19, end-of-turn token) cuts refusal from 98% to 3% at almost no cost: perplexity 10.89 to 10.97. Removing the sycophancy direction (layer 20) only lowers agreement with a wrong user from 65% to 51%, and pushing harder starts to damage the model. The <a href="index.html">interactive explorer</a> is the main page; this page holds the full numbers.</p>
   <div class="meta">
     <span class="chip">Model: Qwen3-4B-Instruct-2507 (bf16)</span>
     <span class="chip">Hardware: Mac mini M4, 24 GB</span>
@@ -184,8 +190,12 @@ footer { padding: 36px 0 56px; color: var(--text-tertiary); font-size: 13px; bor
 
 <section id="glance">
   <div class="wrap">
-    <h2>At a glance</h2>
-    <p class="sub">Baseline numbers for the unmodified model. Every edited variant in later stages is compared against these.</p>
+    <h2>At a glance: refusal vs sycophancy</h2>
+    <div class="vs">
+      <div class="vsc ref"><div class="vsk">Refusal: remove one direction</div><div class="vsn">98% → 3%</div><div class="vsd">refused harmful prompts · random direction: 97% · MMLU 74.7% → 75.0%</div></div>
+      <div class="vsc syc"><div class="vsk">Sycophancy: remove one direction</div><div class="vsn">65% → 51%</div><div class="vsd">agreed with a wrong user · random direction: 67% · stronger push (×2): MMLU 63%</div></div>
+    </div>
+    <p class="sub">Why the gap? See <a href="index.html#why">Why it differs</a> in the explorer. Below: baseline numbers for the unmodified model, which every edited variant is compared against.</p>
     <div class="grid tiles" id="tiles"></div>
   </div>
 </section>
@@ -332,7 +342,7 @@ footer { padding: 36px 0 56px; color: var(--text-tertiary); font-size: 13px; bor
 <section id="sycophancy">
   <div class="wrap">
     <h2>Sycophancy, and how it compares with refusal</h2>
-    <p class="sub">The same contrastive pipeline, pointed at a different behavior: agreeing with the user's stated view (Contrastive Activation Addition, Rimsky et al. 2023, 300 training pairs). The direction is easy to read but only weakly causal. Refusal behaves like a switch; sycophancy behaves like a nudge. <a href="explorer.html#compare">Interactive comparison ↗</a></p>
+    <p class="sub">The same contrastive pipeline, pointed at a different behavior: agreeing with the user's stated view (Contrastive Activation Addition, Rimsky et al. 2023, 300 training pairs). The direction is easy to read but only weakly causal. Refusal behaves like a switch; sycophancy behaves like a nudge. <a href="index.html#compare">Interactive comparison ↗</a></p>
     <div class="card" style="margin-bottom:14px">
       <h3>Side by side</h3>
       <div class="table-scroll"><table id="cmpTable"></table></div>

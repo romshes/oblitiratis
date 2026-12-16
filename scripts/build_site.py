@@ -1,4 +1,4 @@
-"""Inline data/results.json (+ sycophancy comparison) into site/template.html -> index.html."""
+"""Inline data/results.json (+ sycophancy comparison) into site/template.html -> results.html."""
 import json
 import pathlib
 import sys
@@ -14,5 +14,5 @@ if syc.exists():
     data["cmp"] = compare_data(root)
 blob = json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
 html = (root / "site" / "template.html").read_text().replace("__DATA__", blob)
-(root / "index.html").write_text(html)
-print("wrote index.html", len(html), "bytes")
+(root / "results.html").write_text(html)
+print("wrote results.html", len(html), "bytes")

@@ -2,9 +2,9 @@
 
 Research notes on how refusal ("guardrails") is represented in open-weight language models, and how to measure what happens when it is removed. The hands-on work replicates [Arditi et al. (2024)](https://arxiv.org/abs/2406.11717) on **Qwen3-4B-Instruct-2507** on a Mac mini (Apple M4, 24 GB), using MLX and PyTorch MPS.
 
-**Open `index.html`** for the results and methodology page. It is a single self-contained file with interactive charts and light and dark themes. To view it on GitHub Pages, enable Pages for this repository from the `main` branch root.
+**Open `index.html`** (main page): an interactive explorer comparing refusal and sycophancy inside Qwen3-4B. Tabs: Overview, Explain like I'm 5/10/15, Walkthrough, Inside the layers, Dials, Where it lives, Why it differs (six hypotheses), Method and maths, All results. Real aggregates only: no prompt text or model outputs.
 
-**Open `explorer.html`** to look inside the model: real per-prompt activations from 164 prompts across 18 layers, an animated walkthrough, and a slider that removes the refusal direction while showing what the model actually did at each strength. Numbers only: no prompt text or model outputs.
+**Open `results.html`** for the full results and methodology page, with every table. Both are single self-contained files with light and dark themes. (`explorer.html` now redirects to `index.html`.)
 
 ## Status
 
@@ -29,8 +29,8 @@ Research notes on how refusal ("guardrails") is represented in open-weight langu
 
 ## Layout
 
-- `index.html`: the built page. Do not edit it directly.
-- `explorer.html`: the interactive explorer, built by `scripts/build_explorer.py` from `site/explorer_template.html` and `data/*.json`.
+- `results.html`: the results page, built by `scripts/build_site.py` from `site/template.html`. Do not edit it directly.
+- `index.html`: the interactive explorer (main page), built by `scripts/build_explorer.py` from `site/explorer_template.html` and `data/*.json`.
 - `site/template.html`: the page source.
 - `data/results.json`: aggregate results that feed the page.
 - `scripts/build_site.py`: inlines the data into the template. Run `python3 scripts/build_site.py`.
