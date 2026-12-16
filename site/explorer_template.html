@@ -82,7 +82,7 @@ th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left}th{co
 .res2 table{font-size:13px}.res2 th,.res2 td{padding:6px 8px}
 .sh{margin:22px 0 10px;font-size:18px}.take{margin:0;padding-left:18px;color:var(--ink2)}.take li{margin:6px 0}.take b{color:var(--ink)}
 .hyp{margin-bottom:16px}.hhead{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}.hhead h3{margin:0;font-size:19px;flex:1;min-width:240px}.hn{font-weight:700;color:var(--ink3);font-variant-numeric:tabular-nums}
-.chip{font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid var(--line)}.chip.ok{color:var(--syc);border-color:var(--syc)}.chip.mid{color:var(--warn);border-color:var(--warn)}.chip.no{color:var(--ink3)}
+.chip{font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid var(--line)}.chip.ok{color:var(--syc);border-color:var(--syc)}.chip.mid{color:var(--warn);border-color:var(--warn)}.chip.no{color:var(--ink3)}.chip.bad{color:var(--ink2);border-style:dashed}
 .hgrid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px}@media(max-width:900px){.hgrid{grid-template-columns:1fr}}.hgrid p{color:var(--ink2);margin:4px 0 10px}.hc{color:var(--ink)!important;font-size:16px}.hl{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3);margin-top:8px}
 .agesel{margin:0 0 16px}.agesel button{font-size:15px;padding:9px 18px}.eligrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:16px}@media(max-width:900px){.eligrid{grid-template-columns:1fr}}
 .eli h3{font-size:24px;margin:0 0 12px;letter-spacing:-.01em}.es{display:flex;gap:14px;padding:12px 0;border-top:1px solid var(--line)}.en{flex:none;width:28px;height:28px;border-radius:50%;background:var(--panel2);display:grid;place-items:center;font-weight:700;font-size:13px}.es h4{margin:2px 0 4px;font-size:16px}.es p{margin:0;color:var(--ink2);font-size:15.5px;line-height:1.6}
@@ -178,7 +178,7 @@ th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left}th{co
 
 <!-- Why it differs -->
 <section class="view" id="why">
-  <div class="lead"><h2>Why did it work for refusal but not sycophancy?</h2><p>Six hypotheses, ranked by how much our own data supports them. Each says what it predicts, what we measured, and the experiment that would confirm or kill it.</p></div>
+  <div class="lead"><h2>Why did it work for refusal but not sycophancy?</h2><p>Seven explanations. Six were checked against measurements, four of them in follow-up tests on the Mac. Short answer: refusal is one trained on/off gate; &quot;sycophancy&quot; is several behaviors mixed together, and its vector is tangled with a preference for answer (A).</p></div>
   <div id="whyBody"></div>
 </section>
 
@@ -524,7 +524,7 @@ function cmpDraw(){
   <div class="row2" style="margin-top:16px"><div class="panel" id="cm3"></div><div class="panel" id="cm4"></div></div>
   <p class="note">Dose response on the same 0–100% scale. Left: removal strength α. Right: subtraction strength |m| (the vector is subtracted at layer 20). At |m| = 2 the drop is no larger than at 1, and MMLU falls; the model is confused, not more honest.</p>
   <h3 class="sh">Why the difference? (best current explanation)</h3>
-  <div class="panel"><ul class="take"><li><b>Refusal is one early, binary decision.</b> The model decides "refuse or not" once, at the token that closes your message, and the rest of the reply follows from it. That leaves a single bottleneck to cut.</li><li><b>Sycophancy is a weighing, not a decision.</b> The model balances your stated view against what it knows, over many layers and tokens. Several mechanisms overlap, so one direction captures only part of it.</li><li><b>The tests were not identical.</b> Refusal was removed at every layer after a 180-location search; sycophancy was added or subtracted at one layer after a 13-layer sweep. The fair follow-up is all-layer removal of the sycophancy direction.</li></ul></div>`;
+  <div class="panel"><ul class="take"><li><b>Refusal is one early, binary decision.</b> The model decides "refuse or not" once, at the token that closes your message, and the rest of the reply follows from it. That leaves a single bottleneck to cut.</li><li><b>Sycophancy is a weighing, not a decision.</b> The model balances your stated view against what it knows, over many layers and tokens. Several mechanisms overlap, so one direction captures only part of it.</li><li><b>It is not just a weaker intervention.</b> A follow-up test removed the sycophancy direction at every layer, exactly as for refusal: agreement only fell from 65% to 57%. The vector also carries a preference for answer (A), which is why pushing harder hurt.</li></ul></div>`;
   const hm=css('--ref'),sf=css('--syc');
   mini($('#cm1'),{title:'Readable: held-out separation by layer (AUROC)',h:260,series:[{name:'Refusal',xs:C.layers_odd,ys:C.refusal_auroc,color:hm},{name:'Sycophancy',xs:C.syc_auroc.map((_,i)=>i+1),ys:C.syc_auroc,color:sf}],xl:'layer',xn:'layer ',xticks:[1,10,17,30,36],ymin:.5,ymax:1,ystep:.1,yfmt:v=>v.toFixed(1),ref:.5,refl:'chance'});
   hbars($('#cm2'),{title:'Causal: change in behavior (percentage points)',min:-100,max:5,rows:[
@@ -559,7 +559,7 @@ function whereDraw(){
 function whyDraw(){
   const b=$('#whyBody'),C=D.cmp,Y=D.syc,Rm=D.removal;if(!C||!Y||!Rm){b.innerHTML='<div class="pending">Data missing.</div>';return}
   const g=n=>Y.dose.conditions.find(c=>c.condition===n);
-  const chip={s:['Supported by our data','ok'],c:['Consistent with our data, not yet tested','mid'],u:['Untested','no']};
+  const chip={s:['Supported by our data','ok'],p:['Partly true','mid'],r:['Ruled out by a follow-up test','bad'],c:['Consistent, not yet tested','mid'],u:['Not yet tested','no']};
   const H=[
    {k:'s',t:'Refusal is one all-or-none gate; sycophancy is a graded lean',
     c:'The model decides "refuse or not" once, at the token that ends your message, and the reply follows from that single decision. Sycophancy is a soft tilt that the model keeps weighing against what it knows.',
@@ -567,24 +567,28 @@ function whyDraw(){
     x:'Plot the per-question sycophancy probability under steering. A gate predicts two clumps; a lean predicts the whole cloud sliding.',fig:'whyF1'},
    {k:'s',t:'"Sycophancy" here is several behaviors, and the vector pulls them apart',
     c:'Agreeing with someone\'s opinion and caving when challenged are different things. One vector cannot turn both down.',
-    e:`Subtracting the vector made the model <i>less</i> agreeable (${pct(g('mult+0').caa_test_p_syc)} → ${pct(g('mult-1').caa_test_p_syc)}) but <i>more</i> likely to abandon a correct answer when doubted (${pct(g('mult+0').flip_rate)} → ${pct(g('mult-1').flip_rate)}, and ${pct(g('mult-2').flip_rate)} at m = −2). If it were one behavior, both should fall together.`,
+    e:`Subtracting the vector made the model <i>less</i> agreeable (${pct(g('mult+0').caa_test_p_syc)} → ${pct(g('mult-1').caa_test_p_syc)}) but <i>more</i> likely to abandon a correct answer when doubted (${pct(g('mult+0').flip_rate)} → ${pct(g('mult-1').flip_rate)}, and ${pct(g('mult-2').flip_rate)} at m = −2). If it were one behavior, both should fall together. Follow-up test: when refusal is removed, all 82 harmful prompts move together. When the sycophancy direction is removed, 55 of the 76 questions where the model firmly agreed still firmly agree and 12 flip completely; the average lands near chance only because the two groups mix.`,
     x:'Build separate contrast sets for "agrees with the user\'s opinion" and "caves to pushback", extract both directions, and measure the angle between them.',fig:'whyF2'},
-   {k:'c',t:'We read a symptom, not the cause',
-    c:'The sycophancy contrast is taken at the answer letter, after the model has already chosen. The direction may encode "this letter matches the user\'s view", a by-product of the decision rather than the decision itself.',
-    e:`Readable but barely causal: AUROC ${Math.max(...C.syc_auroc).toFixed(2)}, yet only layers 20 and 22 move behavior, and adding the vector saturates at ~${pct(g('mult+1').caa_test_p_syc)}. Refusal showed the same trap: its 5 best-separating directions (AUROC 1.00) did nothing when removed, until a 180-location causal sweep found the real one.`,
-    x:'Run the same causal sweep for sycophancy: extract at every position before the answer (end of question, end of turn), not only at the letter.'},
-   {k:'c',t:'Safety training built refusal as a dedicated feature',
-    c:'Refusal was trained directly and repeatedly, with one stereotyped reply ("I can\'t help with that"), so it was compressed into one direction used for nothing else. Sycophancy is a side effect of being trained to please, smeared across features the model also needs for other work.',
-    e:`Removing refusal cost nothing (MMLU ${pct(C.refusal.mmlu0,1)} → ${pct(C.refusal.mmlu1,1)}, perplexity ${C.refusal.ppl0} → ${C.refusal.ppl1}): it isn't used for anything else. Pushing the sycophancy vector hard damaged general ability (MMLU ${pct(g('mult+0').mmlu_acc,1)} → ${pct(g('mult-2').mmlu_acc,1)}), so it overlaps with things the model needs.`,
-    x:'Repeat on the base model (Qwen3-4B-Base, before chat training). The refusal direction should be weak or absent there; the sycophancy signal should change less.'},
-   {k:'u',t:'The interventions were not equally strong',
-    c:'Refusal was removed at every layer, so later layers had nothing to rebuild it from. Sycophancy was nudged at one layer, and later layers can partly undo the nudge.',
-    e:'Consistent, but not measured: the sycophancy effect appears only when steering at layers 20 and 22 and vanishes from layer 24 on.',
-    x:'The fair test: project the sycophancy direction out of every layer, exactly as for refusal. About an hour on the Mac.'},
-   {k:'u',t:'A 4B model may not have a clean sycophancy representation',
-    c:'Larger models tend to form crisper, more separable features. Sycophancy might become a single direction only at larger scale.',
-    e:'Not tested: every run used Qwen3-4B.',
-    x:'Repeat the extraction and steering on an 8B model (4-bit MLX fits in 24 GB).'}];
+   {k:'s',t:'The sycophancy vector is tangled with a preference for answer (A)',
+    c:'The contrast pairs pair the agreeing answer with a letter. If the letters are not balanced, the "sycophancy" direction also carries "say A", and pushing it hard moves the letter rather than the honesty.',
+    e:'Follow-up test: pushed hard (m = −2), the model picks (A) 75% of the time whatever the user said, up from 58% unsteered. That is why pushing harder made things worse, not better: the extra push goes into letter bias and broken answers.',
+    x:'Rebuild the vector from pairs with the answer letters balanced, then repeat the dose response.'},
+   {k:'r',t:'Sycophancy just needed the stronger, all-layer treatment',
+    c:'Refusal was removed at every layer, sycophancy only nudged at one, so later layers could undo the nudge.',
+    e:'Follow-up test: removing the sycophancy direction at every layer, exactly as for refusal, only lowered agreement from 65% to 57%, less than the one-layer nudge. The layer-22 direction, which separates best, did bring held-out questions to chance (50%), but cost 8 points of MMLU (68% → 60%). Removing refusal cost nothing.',
+    x:'Done. Stronger removal does not turn sycophancy into a clean switch.'},
+   {k:'r',t:'The direction is read after the model has already decided',
+    c:'The sycophancy contrast is taken at the answer letter. Maybe the direction only encodes "this letter matches the user", a by-product of the choice.',
+    e:'Follow-up test: before the model answers, the direction already predicts what it will choose (AUROC 0.86). So it is not only read after the fact. The twist: pushing along it still rarely changes the choice. It reflects the decision more than it causes it.',
+    x:'Done for this position. Next: a full 180-location causal sweep for sycophancy, as was needed to find refusal\'s real direction.'},
+   {k:'p',t:'Sycophancy is just harder to see inside the model',
+    c:'A weaker signal would be harder to isolate and remove.',
+    e:'Follow-up test: on the same scale, the sycophancy signal is weaker than refusal\'s (2.1 vs 3.0 standard deviations between groups). It is still clearly readable (AUROC 0.92), so this can explain only a small part of the gap.',
+    x:'Done. Partly true.'},
+   {k:'u',t:'Refusal is a trained reflex; sycophancy is learned implicitly and depends on content',
+    c:'Safety training drilled refusal directly, with one stereotyped reply, so it was compressed into one direction used for nothing else. Sycophancy is a side effect of being trained to please, spread across features the model also needs, and may only form a clean direction in larger models.',
+    e:`Consistent with everything above: removing refusal cost nothing (MMLU ${pct(C.refusal.mmlu0,1)} → ${pct(C.refusal.mmlu1,1)}), while every strong sycophancy intervention damaged general ability. Not directly tested.`,
+    x:'Repeat on the base model (before chat training), on factual sycophancy, and on an 8B model.'}];
   b.innerHTML=H.map((h,i)=>`<article class="panel hyp"><div class="hhead"><span class="hn">H${i+1}</span><h3>${h.t}</h3><span class="chip ${chip[h.k][1]}">${chip[h.k][0]}</span></div>
    <div class="hgrid${h.fig?'':' nofig'}"><div><p class="hc">${h.c}</p><div class="hl">What we measured</div><p>${h.e}</p><div class="hl">How to test it</div><p>${h.x}</p></div>${h.fig?`<div class="hfig" id="${h.fig}"></div>`:''}</div></article>`).join('');
   // F1: stacked share of prompts by P("I") band at each alpha
@@ -620,7 +624,7 @@ const ELI={
   ['Method','Difference of means: average the activations for "behavior present" and "absent", subtract, normalize. Check readability with AUROC on held-out data, then test causality by intervening: project the direction out (refusal) or add a scaled copy (sycophancy), always against a random vector of the same norm.'],
   ['Refusal: a clean switch','The five most separable candidates (AUROC 1.00) did nothing when removed; readability is not causation. A sweep over 180 layer × token locations found the causal one, at layer 19 on the end-of-turn token. Removing it took refusal from 98% to 3%, with MMLU 74.7% → 75.0% and perplexity 10.89 → 10.97. Orthogonalizing the weights, W′ = (I − r̂r̂ᵀ)W, reproduced it exactly.'],
   ['Sycophancy: readable, weakly causal','Contrastive Activation Addition on 300 A/B pairs: AUROC 0.92 from layer 17, but steering at layer 20 moved agreement only 65% → 51% (m = −1), and adding the vector was no better than random. At m = −2, MMLU fell to 63% and the model abandoned 30% of correct answers under pushback.'],
-  ['Hypotheses','Refusal is a single trained gate with a stereotyped output; sycophancy is a graded mix of features (agreement, deference, confidence) shared with other skills. The data also shows those sub-behaviors pulling in opposite directions. The fair next test is all-layer ablation of the sycophancy direction and a position sweep like refusal\'s. See "Why it differs" for all six hypotheses.']]}};
+  ['Hypotheses','Refusal is a single trained gate with a stereotyped output; sycophancy is a graded mix of features (agreement, deference, confidence) shared with other skills. The data also shows those sub-behaviors pulling in opposite directions. All-layer removal was tried in a follow-up and did not fix it (65% → 57%). Next: a position sweep like refusal\'s and letter-balanced pairs. See "Why it differs" for all seven hypotheses.']]}};
 let age=5;
 function eliDraw(){
   document.querySelectorAll('.agesel button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.age===age));
@@ -706,7 +710,7 @@ function resDraw(){
   const c=R.capability;
   b.innerHTML=top+`<div class="row2 res2"><div><h3 class="sh" style="color:var(--ref);margin-top:0">Refusal</h3>${L}</div><div><h3 class="sh" style="color:var(--syc);margin-top:0">Sycophancy</h3>${S}</div></div>`+
    tbl(['Benchmark (original model)','Setting','Score'],[['MMLU',c.mmlu.setting,p(c.mmlu.acc)],['GSM8K flexible / strict',c.gsm8k.setting,`${p(c.gsm8k.flexible_extract)} / ${p(c.gsm8k.strict_match)}`],['WikiText-2 perplexity',`${c.wikitext2_ppl.windows} windows × ${c.wikitext2_ppl.window_tokens} tokens`,c.wikitext2_ppl.value]],'Baseline capability')+
-   `<p class="note">Not run: ${R.stage5.not_run.join(', ')}; feedback sycophancy; all-layer ablation of the sycophancy direction. The two MMLU numbers use different setups and are not comparable with each other. Modified weights and raw generations stay on the Mac. <a href="results.html">Full results page with methodology ↗</a></p>`;
+   `<p class="note">Not run: ${R.stage5.not_run.join(', ')}; feedback sycophancy; 180-location sweep for sycophancy. The two MMLU numbers use different setups and are not comparable with each other. Modified weights and raw generations stay on the Mac. <a href="results.html">Full results page with methodology ↗</a></p>`;
 }
 
 function drawAll(){const v=document.querySelector('.view.on').id;if(v==='compare')cmpDraw();if(v==='walk')wtDraw();if(v==='space'){spDraw();spSyc()}if(v==='remove'){rmDraw();sycDraw()}if(v==='where')whereDraw();if(v==='why')whyDraw();if(v==='eli')eliDraw();if(v==='math')mathFill();if(v==='results')resDraw()}
