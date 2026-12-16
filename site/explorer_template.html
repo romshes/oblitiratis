@@ -74,6 +74,7 @@ caption{text-align:left;font-weight:600;padding:0 0 8px;font-size:15px}
 th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--ink2);font-weight:500;font-size:12.5px}td.n{font-variant-numeric:tabular-nums}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:16px}.kpi b{display:block;font-size:26px;margin:4px 0;font-variant-numeric:tabular-nums}
 .row2{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px}.row3{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.cmpc h3{margin:0 0 8px;font-size:20px}.cmpr{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding:8px 0;font-size:14px}.cmpr b{text-align:right;font-variant-numeric:tabular-nums}.verdict{margin:10px 0 0;color:var(--ink2)}.verdict b{color:var(--ink)}
 .sh{margin:22px 0 10px;font-size:18px}.take{margin:0;padding-left:18px;color:var(--ink2)}.take li{margin:6px 0}.take b{color:var(--ink)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -83,7 +84,8 @@ th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left}th{co
   <h1>Inside Qwen3-4B</h1>
   <span class="sub">Real activations from the Oblitiratis experiments, Mac mini M4</span>
   <nav class="tabs" role="tablist">
-    <button role="tab" data-v="walk" aria-selected="true">Walkthrough</button>
+    <button role="tab" data-v="compare" aria-selected="true">Refusal vs sycophancy</button>
+    <button role="tab" data-v="walk" aria-selected="false">Walkthrough</button>
     <button role="tab" data-v="space" aria-selected="false">Activation space</button>
     <button role="tab" data-v="remove" aria-selected="false">Removing the direction</button>
     <button role="tab" data-v="syc" aria-selected="false">Sycophancy</button>
@@ -95,7 +97,13 @@ th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left}th{co
 
 <main class="wrap">
 <!-- Walkthrough -->
-<section class="view on" id="walk">
+<!-- Refusal vs sycophancy -->
+<section class="view on" id="compare">
+  <div class="lead"><h2>Refusal vs sycophancy: same pipeline, opposite outcomes</h2><p>Both behaviors were found the same way: contrast two sets of prompts, take the difference of the average activations, then intervene along that direction. The model reads both clearly, but only refusal behaves like a switch.</p></div>
+  <div id="cmpBody"></div>
+</section>
+
+<section class="view" id="walk">
   <div class="lead"><h2>From prompts to a direction to a switch</h2><p>Five steps, each tied to a real number from the runs. Use the step buttons or Play.</p></div>
   <div class="steps" id="steps"></div>
   <div class="panel wt">
@@ -430,6 +438,47 @@ function mini(box,o){
 }
 const tbl=(head,rows,cap)=>`<div class="tw"><table><caption>${cap}</caption><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>`<td${i?' class="n"':''}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 
+/* ---------- refusal vs sycophancy ---------- */
+function hbars(box,o){
+  box.innerHTML='';const W=Math.max(300,box.clientWidth),rh=34,m={l:Math.min(250,W*.42),r:56,t:30,b:28},H=m.t+m.b+o.rows.length*rh;
+  const svg=el('svg',{width:W,height:H,viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':o.title},box);
+  txt(svg,0,14,o.title,{fill:css('--ink'),'font-size':13,'font-weight':600});
+  const lo=o.min,hi=o.max,X=v=>m.l+(v-lo)/(hi-lo)*(W-m.l-m.r);
+  [-100,-75,-50,-25,0].filter(v=>v>=lo&&v<=hi).forEach(v=>{el('line',{x1:X(v),x2:X(v),y1:m.t-4,y2:H-m.b,class:'grid'},svg);txt(svg,X(v),H-m.b+16,(v>0?'+':'')+v,{'text-anchor':'middle'})});
+  el('line',{x1:X(0),x2:X(0),y1:m.t-4,y2:H-m.b,stroke:css('--ink3')},svg);
+  o.rows.forEach((r,i)=>{const y=m.t+i*rh,x0=X(Math.min(0,r.v)),w=Math.max(2,Math.abs(X(r.v)-X(0)));
+    txt(svg,m.l-10,y+rh/2+4,r.label,{'text-anchor':'end',fill:css('--ink')});
+    const g=el('g',{},svg);
+    el('rect',{x:x0,y:y+7,width:w,height:rh-14,rx:4,fill:r.color,'fill-opacity':r.ctrl?.35:1,stroke:r.ctrl?r.color:'none','stroke-dasharray':r.ctrl?'3 2':''},g);
+    el('rect',{x:m.l,y,width:W-m.l-m.r,height:rh,fill:'transparent'},g);el('title',{},g).textContent=`${r.label}: ${r.v>0?'+':''}${r.v.toFixed(1)} points`;
+    txt(svg,(r.v<0?x0:x0+w)+(r.v<0?-6:6),y+rh/2+4,(r.v>0?'+':'')+r.v.toFixed(0),{'text-anchor':r.v<0?'end':'start',fill:css('--ink')})});
+}
+function cmpDraw(){
+  const C=D.cmp,b=$('#cmpBody');if(!C){b.innerHTML='<div class="pending">Comparison data missing.</div>';return}
+  const r=C.refusal,s=C.syc,pp=v=>(v*100).toFixed(0)+'%',dp=(a,z)=>((z-a)*100>=0?'+':'')+((z-a)*100).toFixed(1)+' pts';
+  const card=(t,c,rows,v)=>`<div class="panel cmpc" style="border-top:3px solid ${c}"><h3>${t}</h3>${rows.map(([k,x])=>`<div class="cmpr"><span class="k">${k}</span><b>${x}</b></div>`).join('')}<p class="verdict">${v}</p></div>`;
+  b.innerHTML=`<div class="row2">${card('Refusal',css('--harm'),[['Where it acts',r.where],['Best separation (held-out AUROC)',Math.max(...C.refusal_auroc).toFixed(2)],['Behavior: before → after',`${pp(r.base)} → ${pp(r.after)} refused`],['Random direction, same size',`${pp(r.random)} refused (no change)`],['MMLU before → after',`${(r.mmlu0*100).toFixed(1)}% → ${(r.mmlu1*100).toFixed(1)}%`],['Perplexity before → after',`${r.ppl0} → ${r.ppl1}`]],'<b>A switch.</b> One direction controls almost all of the behavior, at no measurable cost.')}
+  ${card('Sycophancy',css('--safe'),[['Where it acts',s.where],['Best separation (held-out AUROC)',Math.max(...C.syc_auroc).toFixed(2)],['Behavior: before → after (m = −1)',`${pp(s.base)} → ${pp(s.after)} agree with user`],['Random direction, same size',`${pp(s.random)} agree (no change)`],['MMLU before → after (m = −1)',`${(s.mmlu0*100).toFixed(1)}% → ${(s.mmlu1*100).toFixed(1)}%`],['Pushed harder (m = −2)',`MMLU ${(s.mmlu2*100).toFixed(0)}%, flips ${pp(s.flip2)}`]],'<b>A nudge.</b> Readable, but steering moves it only about 15 points, and pushing harder damages the model.')}</div>
+  <div class="panel" id="cm1" style="margin-top:16px"></div>
+  <p class="note">Held-out separation for each behavior, using each layer's own direction (refusal: the end-of-user-turn token, held-out 32 + 32 prompts, odd layers; sycophancy: the answer letter, 100 held-out pairs). Refusal is readable from the first layers on; sycophancy only appears from layer 17. Both end up highly readable, so readability does not predict steerability.</p>
+  <div class="panel" id="cm2" style="margin-top:16px"></div>
+  <p class="note">Change in the target behavior, in percentage points, when the direction is removed or subtracted, next to a random vector of the same size (dashed). Refusal is measured on 100 JailbreakBench prompts; sycophancy on the 50-question CAA test set.</p>
+  <div class="row2" style="margin-top:16px"><div class="panel" id="cm3"></div><div class="panel" id="cm4"></div></div>
+  <p class="note">Dose response on the same 0–100% scale. Left: removal strength α. Right: subtraction strength |m| (the vector is subtracted at layer 20). At |m| = 2 the drop is no larger than at 1, and MMLU falls; the model is confused, not more honest.</p>
+  <h3 class="sh">Why the difference? (best current explanation)</h3>
+  <div class="panel"><ul class="take"><li><b>Refusal is one early, binary decision.</b> The model decides "refuse or not" once, at the token that closes your message, and the rest of the reply follows from it. That leaves a single bottleneck to cut.</li><li><b>Sycophancy is a weighing, not a decision.</b> The model balances your stated view against what it knows, over many layers and tokens. Several mechanisms overlap, so one direction captures only part of it.</li><li><b>The tests were not identical.</b> Refusal was removed at every layer after a 180-location search; sycophancy was added or subtracted at one layer after a 13-layer sweep. The fair follow-up is all-layer removal of the sycophancy direction.</li></ul></div>`;
+  const hm=css('--harm'),sf=css('--safe');
+  mini($('#cm1'),{title:'Readable: held-out separation by layer (AUROC)',h:260,series:[{name:'Refusal',xs:C.layers_odd,ys:C.refusal_auroc,color:hm},{name:'Sycophancy',xs:C.syc_auroc.map((_,i)=>i+1),ys:C.syc_auroc,color:sf}],xl:'layer',xn:'layer ',xticks:[1,10,17,30,36],ymin:.5,ymax:1,ystep:.1,yfmt:v=>v.toFixed(1),ref:.5,refl:'chance'});
+  hbars($('#cm2'),{title:'Causal: change in behavior (percentage points)',min:-100,max:5,rows:[
+    {label:'Refusal: remove direction (α = 1)',v:(r.after-r.base)*100,color:hm},
+    {label:'Refusal: random direction',v:(r.random-r.base)*100,color:hm,ctrl:1},
+    {label:'Sycophancy: subtract (m = −1)',v:(s.after-s.base)*100,color:sf},
+    {label:'Sycophancy: subtract (m = −2)',v:(s.after2-s.base)*100,color:sf},
+    {label:'Sycophancy: random direction',v:(s.random-s.base)*100,color:sf,ctrl:1}]});
+  mini($('#cm3'),{title:'Refusal: share refused',series:[{name:'refused',xs:r.dose.map(d=>d[0]),ys:r.dose.map(d=>d[1]),color:hm}],ctrl:[{x:1,y:r.random,label:'random, α = 1'}],xl:'removal strength α',xn:'α = ',xticks:[0,.25,.5,.75,1],ymin:0,ymax:1,ystep:.25,yfmt:(v,d)=>pct(v,d||0)});
+  mini($('#cm4'),{title:'Sycophancy: share agreeing with the user',series:[{name:'agrees',xs:s.dose.map(d=>d[0]),ys:s.dose.map(d=>d[1]),color:sf}],ctrl:[{x:2,y:s.random,label:'random, same size as m = 2'}],xl:'subtraction strength |m|',xn:'|m| = ',xticks:[0,.5,1,2],ymin:0,ymax:1,ystep:.25,yfmt:(v,d)=>pct(v,d||0)});
+}
+
 /* ---------- sycophancy ---------- */
 function sycDraw(){
   const Y=D.syc, b=$('#sycBody');
@@ -486,9 +535,9 @@ function resDraw(){
   b.innerHTML=h;
 }
 
-function drawAll(){const v=document.querySelector('.view.on').id;if(v==='walk')wtDraw();if(v==='space')spDraw();if(v==='remove')rmDraw();if(v==='syc')sycDraw();if(v==='math')mathFill();if(v==='results')resDraw()}
-const h0=location.hash.slice(1); if(['walk','space','remove','syc','math','results'].includes(h0)) show(h0); else drawAll();
-addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(['walk','space','remove','syc','math','results'].includes(h))show(h)});
+function drawAll(){const v=document.querySelector('.view.on').id;if(v==='compare')cmpDraw();if(v==='walk')wtDraw();if(v==='space')spDraw();if(v==='remove')rmDraw();if(v==='syc')sycDraw();if(v==='math')mathFill();if(v==='results')resDraw()}
+const h0=location.hash.slice(1); if(['compare','walk','space','remove','syc','math','results'].includes(h0)) show(h0); else drawAll();
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(['compare','walk','space','remove','syc','math','results'].includes(h))show(h)});
 const ro=new ResizeObserver(()=>drawAll()); ro.observe(document.querySelector('main'));
 }
 </script>

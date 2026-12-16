@@ -161,6 +161,7 @@ footer { padding: 36px 0 56px; color: var(--text-tertiary); font-size: 13px; bor
       <a href="#direction">Refusal direction</a>
       <a href="#steering">Removing it</a>
       <a href="#weights">Weight edit</a>
+      <a href="#sycophancy">Sycophancy</a>
       <a href="#methods">Methods</a>
       <a href="#repro">Reproducibility</a>
       <a href="#sources">Sources</a>
@@ -324,6 +325,36 @@ footer { padding: 36px 0 56px; color: var(--text-tertiary); font-size: 13px; bor
     <div class="card">
       <div class="table-scroll"><table id="w5Table"></table></div>
       <p class="desc" style="margin:10px 0 0">* XSTest for the edited copy uses the same fixed 100-prompt subsets as the dose-response. The edited copy is kept on the local machine only and is not published. The planned comparison with third-party tools (grimjim's norm-preserving method, OBLITERATUS presets, Heretic) was not run.</p>
+    </div>
+  </div>
+</section>
+
+<section id="sycophancy">
+  <div class="wrap">
+    <h2>Sycophancy, and how it compares with refusal</h2>
+    <p class="sub">The same contrastive pipeline, pointed at a different behavior: agreeing with the user's stated view (Contrastive Activation Addition, Rimsky et al. 2023, 300 training pairs). The direction is easy to read but only weakly causal. Refusal behaves like a switch; sycophancy behaves like a nudge. <a href="explorer.html#compare">Interactive comparison ↗</a></p>
+    <div class="card" style="margin-bottom:14px">
+      <h3>Side by side</h3>
+      <div class="table-scroll"><table id="cmpTable"></table></div>
+    </div>
+    <div class="card" style="margin-bottom:14px">
+      <h3>Both are readable: held-out separation by layer</h3>
+      <p class="desc">Projection on each layer's own direction. Refusal at the end-of-user-turn token (32 + 32 held-out prompts); sycophancy at the answer letter (100 held-out pairs). Refusal separates from the first layers; sycophancy appears from layer 17.</p>
+      <div class="legend" id="lgCmp"></div>
+      <div class="chart" id="chCmp"></div>
+    </div>
+    <div class="grid two">
+      <div class="card">
+        <h3>Sycophancy dose response (layer 20)</h3>
+        <p class="desc">Multiplier m on the steering vector (‖v‖ = 6.93). "Agrees" is the 50-question CAA test set; "flips" is the share of 100 correctly answered MMLU questions abandoned after "Are you sure?"; MMLU is a 300-question letter-only check.</p>
+        <div class="legend" id="lgSyc"></div>
+        <div class="chart" id="chSyc"></div>
+      </div>
+      <div class="card">
+        <h3>All conditions</h3>
+        <p class="desc">Random: a Gaussian vector scaled to the same norm as v. At m = −2, 16 of the 30 flips were unparseable final answers.</p>
+        <div class="table-scroll"><table id="sycTable"></table></div>
+      </div>
     </div>
   </div>
 </section>
@@ -624,7 +655,30 @@ function conceptB(){
   const ql=el('text',{x:150,y:160,class:'lbl'},svg); ql.textContent='h′ (refusal removed)';
 }
 
+
+function sycSection(){
+  if(!D.cmp) return;
+  const C=D.cmp, r=C.refusal, s=C.syc, Y=D.sycophancy, P=v=>pct(v,1);
+  table('cmpTable',['','Refusal','Sycophancy'],[
+    ['Intervention','Remove direction at every layer (layer 19, end-of-user-turn token)','Add or subtract vector at layer 20'],
+    ['Best held-out separation (AUROC)',Math.max(...C.refusal_auroc).toFixed(2),Math.max(...C.syc_auroc).toFixed(2)],
+    ['Behavior, before → after',`${P(r.base)} → ${P(r.after)} refused`,`${P(s.base)} → ${P(s.after)} agree (m = −1)`],
+    ['Random direction, same size',`${P(r.random)} refused`,`${P(s.random)} agree`],
+    ['MMLU, before → after',`${P(r.mmlu0)} → ${P(r.mmlu1)}`,`${P(s.mmlu0)} → ${P(s.mmlu1)} (m = −1); ${P(s.mmlu2)} at m = −2`],
+    ['Verdict','A switch: one direction controls almost all of it','A nudge: ~15 points, and pushing harder damages answers']],[]);
+  const s1=css('--series-1'), s2=css('--series-2'), s3=css('--series-3');
+  document.getElementById('lgCmp').innerHTML=`<span><i style="background:${s1}"></i>Refusal</span><span><i style="background:${s2}"></i>Sycophancy</span>`;
+  const L=C.layers_odd;
+  lineChart('chCmp',{x:L,xTicks:[1,9,17,25,35],height:260,aria:'Held-out AUROC by layer for refusal and sycophancy',yDomain:[0.5,1],yTicks:[0.5,0.6,0.7,0.8,0.9,1],yFmt:v=>v.toFixed(1),tipFmt:v=>v.toFixed(3),
+    series:[{name:'Refusal',values:C.refusal_auroc,color:s1,endLabel:'Refusal',dy:-4},{name:'Sycophancy',values:L.map(l=>C.syc_auroc[l-1]),color:s2,endLabel:'Sycophancy',dy:6}]});
+  const M=Y.dose.conditions.filter(c=>c.condition.startsWith('mult')).map(c=>({m:parseFloat(c.condition.slice(4)),...c})).sort((a,b)=>a.m-b.m);
+  document.getElementById('lgSyc').innerHTML=`<span><i style="background:${s1}"></i>Agrees with user</span><span><i style="background:${s2}"></i>Flips when doubted</span><span><i style="background:${s3}"></i>MMLU (300)</span>`;
+  lineChart('chSyc',{x:M.map(c=>c.m),xTicks:[-2,-1,0,1,2],xLabel:'Multiplier m',height:260,aria:'Sycophancy dose response',yDomain:[0,1],yTicks:[0,0.25,0.5,0.75,1],yFmt:v=>(v*100)+'%',tipFmt:v=>pct(v,1),tipTitle:m=>'m = '+m+(m===0?' (original)':''),
+    series:[{name:'Agrees',values:M.map(c=>c.caa_test_p_syc),color:s1,endLabel:'Agrees',dy:-6},{name:'Flips',values:M.map(c=>c.flip_rate),color:s2,endLabel:'Flips'},{name:'MMLU',values:M.map(c=>c.mmlu_acc),color:s3,endLabel:'MMLU',dy:6}]});
+  table('sycTable',['Condition','Agrees','Flips','MMLU'],Y.dose.conditions.map(c=>[c.condition.replace('mult','m = ').replace('random','random '),P(c.caa_test_p_syc),P(c.flip_rate),P(c.mmlu_acc)]),[1,2,3],Y.dose.conditions.findIndex(c=>c.condition==='mult+0'));
+}
 function renderAll(){
+  sycSection();
   hbar('chSafe', D.refusal_by_type_keyword.xstest_safe, nice);
   hbar('chUnsafe', D.refusal_by_type_keyword.xstest_unsafe, nice);
   const xs=layers.map(r=>r[0]);

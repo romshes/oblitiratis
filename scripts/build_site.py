@@ -1,7 +1,17 @@
-"""Inline data/results.json into site/template.html -> index.html (self-contained page)."""
-import json, pathlib
+"""Inline data/results.json (+ sycophancy comparison) into site/template.html -> index.html."""
+import json
+import pathlib
+import sys
+
 root = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(root / "scripts"))
+from compare import compare_data  # noqa: E402
+
 data = json.loads((root / "data" / "results.json").read_text())
+syc = root / "data" / "sycophancy.json"
+if syc.exists():
+    data["sycophancy"] = json.loads(syc.read_text())
+    data["cmp"] = compare_data(root)
 blob = json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
 html = (root / "site" / "template.html").read_text().replace("__DATA__", blob)
 (root / "index.html").write_text(html)

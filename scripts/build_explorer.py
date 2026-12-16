@@ -8,6 +8,10 @@ Inputs (aggregates only, no model text):
 """
 import json
 import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from compare import compare_data  # noqa: E402
 
 root = pathlib.Path(__file__).resolve().parent.parent
 R = json.loads((root / "data" / "results.json").read_text())
@@ -41,6 +45,9 @@ for key, fname in (("activations", "activations.json"), ("removal", "removal.jso
     v = opt(fname)
     if v is not None:
         data[key] = v
+
+if "activations" in data and "syc" in data:
+    data["cmp"] = compare_data(root)
 
 blob = json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
 html = (root / "site" / "explorer_template.html").read_text().replace("__DATA__", blob)
