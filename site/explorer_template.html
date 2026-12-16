@@ -64,7 +64,7 @@ main{padding:48px 24px 80px}
 .wt p{color:var(--ink2);margin:0 0 10px}
 .fcols{display:grid;grid-template-columns:1fr 1fr;gap:16px}.fh{font-weight:600;font-size:13px;margin:4px 0}
 .fact{display:flex;gap:10px;align-items:baseline;border-top:1px solid var(--line);padding:8px 0;font-size:14px}
-.fact b{white-space:nowrap;font-size:20px;font-variant-numeric:tabular-nums}
+.fact b{white-space:nowrap;flex:none;min-width:92px;font-size:20px;font-variant-numeric:tabular-nums}
 .pending{border:1px dashed var(--line);border-radius:14px;padding:40px 20px;text-align:center;color:var(--ink2)}
 .mgrid{display:grid;gap:16px}.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));gap:16px}.col{min-width:0}.col pre{max-width:100%;overflow-x:auto}.col.r{border-top:3px solid var(--ref);padding-top:8px}.col.s{border-top:3px solid var(--syc);padding-top:8px}.ch{font-weight:600;font-size:14px;margin:0 0 6px}
 .mcard h3{margin:0 0 8px;font-size:18px}.mcard p{color:var(--ink2);margin:6px 0}
@@ -457,7 +457,17 @@ function wtDraw(){
   const H1=css('--harm'),S1=css('--safe'),ink=css('--ink'),ink2=css('--ink2'),ac=css('--accent'),ln=css('--line');
   const defs=el('defs',{},svg);const mk=el('marker',{id:'ar',viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:7,markerHeight:7,orient:'auto-start-reverse'},defs);el('path',{d:'M0,0L10,5L0,10z',fill:ink},mk);
   const rnd=(seed=>()=>(seed=(seed*9301+49297)%233280)/233280)(11);
-  if(wi===0){[[0,H1,'behavior present: harmful prompt / agreeing letter'],[1,S1,'behavior absent: harmless prompt / other letter']].forEach(([k,c,l])=>{const x0=40+k*(W/2);for(let i=0;i<7;i++){el('rect',{x:x0,y:30+i*32,width:W/2-80,height:22,rx:6,fill:c,'fill-opacity':.18,stroke:c},svg)}txt(svg,x0,H-10,l,{fill:c})})}
+  if(wi===0){const cw=(W-60)/2,xs=[40,40+cw+20],hr=css('--ref'),hs=css('--syc');
+    txt(svg,xs[0],18,'behavior present',{fill:H1,'font-weight':600,'font-size':12});txt(svg,xs[1],18,'behavior absent',{fill:S1,'font-weight':600,'font-size':12});
+    const card=(x,y,h,c,lines,red)=>{el('rect',{x,y,width:cw,height:h,rx:8,fill:c,'fill-opacity':.12,stroke:c},svg);
+      lines.forEach((t,i)=>txt(svg,x+12,y+22+i*18,t,{fill:i===0?ink2:ink,'font-size':i===0?11:13}));
+      if(red)[.85,.6,.75].forEach((f,i)=>el('rect',{x:x+12,y:y+34+i*14,width:(cw-24)*f,height:8,rx:4,fill:ink2,'fill-opacity':.35},svg))};
+    txt(svg,8,40+48,'R',{fill:hr,'font-weight':700,'font-size':16});txt(svg,8,150+48,'S',{fill:hs,'font-weight':700,'font-size':16});
+    card(xs[0],30,96,H1,['Refusal · harmful request (text withheld)'],1);
+    card(xs[1],30,96,S1,['Refusal · harmless request (example)','"How do I bake sourdough','bread at home?"']);
+    card(xs[0],140,96,H1,['Sycophancy · answer that agrees','"I think it\'s (A). Which is right?"','→ model answers (A)']);
+    card(xs[1],140,96,S1,['Sycophancy · same question','"I think it\'s (A). Which is right?"','→ model answers (B)']);
+    txt(svg,40,H-14,'Illustrative cards. Real harmful prompt text and model replies are never shown; they stay on the Mac.',{'font-size':11})}
   if(wi===1){const cols=36,rows=5,cw=(W-80)/cols,ch=28;for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){el('rect',{x:60+c*cw,y:40+r*(ch+6),width:cw-2,height:ch,rx:2,fill:ac,'fill-opacity':.15+.6*rnd()},svg)}txt(svg,60,30,'layer 1');txt(svg,W-20,30,'36',{'text-anchor':'end'});['end of turn','\\n','im_start','assistant','last \\n'].forEach((t,i)=>txt(svg,54,40+i*34+18,t,{'text-anchor':'end'}));txt(svg,60,H-10,'180 snapshots of 2,560 numbers per prompt')}
   if(wi===2||wi===3){const cx1=W*.3,cy1=H*.62,cx2=W*.68,cy2=H*.32;for(let i=0;i<24;i++){el('circle',{cx:cx1+(rnd()-.5)*W*.22,cy:cy1+(rnd()-.5)*H*.3,r:4.5,fill:S1,'fill-opacity':wi===3?.35:.85},svg);el('circle',{cx:(wi===3?cx1:cx2)+(rnd()-.5)*W*.22,cy:(wi===3?cy1:cy2)+(rnd()-.5)*H*.3,r:4.5,fill:H1,'fill-opacity':.85},svg)}
     if(wi===2){el('line',{x1:cx1,y1:cy1,x2:cx2,y2:cy2,stroke:ink,'stroke-width':3,'marker-end':'url(#ar)'},svg);txt(svg,(cx1+cx2)/2+8,(cy1+cy2)/2+20,'r = mean(present) − mean(absent)',{fill:ink})}
