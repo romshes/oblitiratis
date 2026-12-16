@@ -35,7 +35,8 @@ summary = {
     "ppl0": d0["ppl"],
     "pplW": own.get("ppl", 10.966),
 }
-data = {"dose": dose, "summary": summary}
+data = {"dose": dose, "summary": summary,
+        "R": {k: R[k] for k in ("refusal", "capability", "steering", "stage5")}}
 for key, fname in (("activations", "activations.json"), ("removal", "removal.json"), ("syc", "sycophancy.json")):
     v = opt(fname)
     if v is not None:

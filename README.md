@@ -16,6 +16,7 @@ Research notes on how refusal ("guardrails") is represented in open-weight langu
 | 4 | Run-time steering / directional ablation, dose-response | Done |
 | 5 | Weight-edited copy of the layer-19 edit, verified against run-time ablation | Done (third-party tool comparison not run) |
 | 6 | Defense test (extended-refusal fine-tuning) | Planned |
+| + | Sycophancy steering (CAA, layer 20): readable (AUROC 0.92) but weakly steerable; m = −1 cuts agreement 65% → 51%, adding it ≈ random, m = −2 damages answers | Done (`data/sycophancy.json`, explorer tab) |
 
 ## Headline results (unmodified model)
 
