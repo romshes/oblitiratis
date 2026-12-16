@@ -118,14 +118,19 @@ const TAB={compare:'The big picture and the two headline results.',eli:'Everythi
 const css=`.gl{text-decoration:underline dotted;text-decoration-color:color-mix(in srgb,currentColor 45%,transparent);text-underline-offset:3px;cursor:help}
 #xtip{position:fixed;z-index:999;max-width:340px;pointer-events:none;background:var(--panel,var(--surface-1));color:var(--ink,var(--text-primary));border:1px solid var(--line,var(--border));border-radius:10px;padding:10px 12px;font-size:13.5px;line-height:1.45;box-shadow:0 10px 30px rgba(0,0,0,.28);opacity:0;transform:translateY(4px);transition:opacity .12s,transform .12s}
 #xtip.on{opacity:1;transform:none}#xtip b{display:block;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--ink3,var(--text-tertiary));margin-bottom:3px}#xtip .pt{display:block;margin-top:6px;padding-top:6px;border-top:1px solid var(--line,var(--border));color:var(--ink2,var(--text-secondary));font-size:12.5px}
-.tip{visibility:hidden!important}
+:root:not(.xoff) .tip{visibility:hidden!important}.xoff .gl{text-decoration:none;cursor:inherit}
 #xtip .pv b{text-transform:none;letter-spacing:0;font-size:13.5px;color:inherit;margin-bottom:4px}#xtip .row{display:flex;gap:6px;align-items:center;color:var(--ink2,var(--text-secondary))}#xtip .row i{width:8px;height:8px;border-radius:50%;display:inline-block}#xtip .row .v{margin-left:auto;padding-left:12px;color:inherit}
-.xhint{font-size:12.5px;color:var(--ink3,var(--text-tertiary));display:inline-flex;align-items:center;gap:6px}.xhint i{font-style:normal;display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;border:1px solid currentColor;font-size:11px}`;
+.xtog{display:inline-flex;align-items:center;gap:6px}.xtog[aria-pressed=true]{color:var(--ink,var(--text-primary))}.xtog i{font-style:normal;display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;border:1px solid currentColor;font-size:11px}`;
 const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
 const tip=document.createElement('div');tip.id='xtip';tip.setAttribute('role','tooltip');document.body.appendChild(tip);
 
 /* hint in the header */
-const tools=document.querySelector('.tools');if(tools){const h=document.createElement('span');h.className='xhint';h.innerHTML='<i>?</i>Hover over anything for a plain-English explanation';tools.prepend(h);}
+let ON=true;try{ON=localStorage.getItem('q4b-explain')!=='off'}catch(e){}
+const R=document.documentElement;
+const tools=document.querySelector('.tools');let tg=null;
+if(tools){tg=document.createElement('button');tg.type='button';tg.className='btn ghost xtog';tools.prepend(tg);
+ tg.addEventListener('click',()=>{ON=!ON;try{localStorage.setItem('q4b-explain',ON?'on':'off')}catch(e){}apply();if(ON){const r=tg.getBoundingClientRect();show(r.left,r.bottom,tg)}})}
+function apply(){R.classList.toggle('xoff',!ON);if(tg){tg.setAttribute('aria-pressed',ON);tg.innerHTML='<i>?</i>Explanations: <b>'+(ON?'On':'Off')+'</b>';tg.dataset.tip=ON?'Plain-English explanations are on: hover over anything (or tap on a phone). Click to switch them off.':'Explanations are off.'}if(!ON)hide()}
 
 /* tag ids, sections, tabs */
 function tag(){
@@ -135,7 +140,6 @@ function tag(){
  document.querySelectorAll('.tabs a[href]').forEach(a=>{const m=a.getAttribute('href').match(/#(\w+)/);if(m&&TAB[m[1]])a.dataset.tip='Tab: '+TAB[m[1]];else if(/results\.html/.test(a.href))a.dataset.tip='Every number, the full method and sources, on one page.'});
  document.querySelectorAll('header').forEach(h=>h.dataset.explain='The site header: the project name, the page tabs, and the light/dark switch.');
  document.querySelectorAll('.top .sub,.tagline').forEach(e=>e.dataset.tip='What this site is: two behaviors of an AI model, measured from the inside, on an ordinary desktop computer.');
- document.querySelectorAll('.xhint').forEach(e=>e.dataset.tip='Like this. Move your mouse over any word, number, chart or button (or tap it on a phone).');
  document.querySelectorAll('.jump a').forEach(a=>a.dataset.tip='Jump to the "'+a.textContent+'" section of this page.');
  document.querySelectorAll('.tabs').forEach(e=>e.dataset.explain='The pages of this site. Start with Overview, or try "Explain like I\'m…" for the simplest version.');
  document.querySelectorAll('.chip.ok').forEach(e=>e.dataset.tip='Our measurements back this explanation.');
@@ -167,6 +171,7 @@ function wrap(root){
  root.querySelectorAll('svg text').forEach(t=>{if(t.dataset.g)return;const s=t.textContent;for(let gi=0;gi<G.length;gi++){const re=G[gi][0];re.lastIndex=0;if(re.test(s)){t.dataset.g=gi;break}}});
 }
 let busy=false,tm;
+apply();
 function run(){busy=true;tag();document.querySelectorAll('svg title').forEach(t=>{const p=t.parentNode;if(p&&p.tagName!=='svg'&&t.textContent)p.dataset.mark=t.textContent;t.remove()});wrap(document.body);busy=false}
 new MutationObserver(()=>{if(busy)return;clearTimeout(tm);tm=setTimeout(run,60)}).observe(document.body,{childList:true,subtree:true});
 run();
@@ -194,6 +199,7 @@ function tableTip(el){const td=el.closest&&el.closest('td,th');if(!td)return nul
  return best!=null?{h:hdr||G[best][1],t:G[best][2]}:null}
 function pageTip(e){const box=e.closest&&e.closest('.chart,.plot,.panel,.card');if(!box)return null;const pt=box.querySelector('.tip');if(pt&&(+pt.style.opacity>0.5||+getComputedStyle(pt).opacity>0.5)&&pt.textContent.trim())return pt.innerHTML;return null}
 function show(x,y,e){
+ if(!ON){hide();return}
  const ph=pageTip(e);
  if(ph){let ctx='';for(let q=e;q&&q.nodeType===1;q=q.parentNode){if(q.dataset&&q.dataset.explain){ctx=q.dataset.explain;break}}
   tip.innerHTML='<b>This point</b><div class="pv">'+ph+'</div>'+(ctx?`<span class="pt">${esc(ctx)}</span>`:'');place(x,y);return}
