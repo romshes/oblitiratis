@@ -51,5 +51,6 @@ if "activations" in data and "syc" in data:
 
 blob = json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
 html = (root / "site" / "explorer_template.html").read_text().replace("__DATA__", blob)
+html = html.replace("</body>", "<script>\n" + (root / "site" / "explain.js").read_text() + "\n</script>\n</body>", 1)
 (root / "index.html").write_text(html)
 print("index.html (explorer)", len(html), "bytes; keys:", sorted(data))

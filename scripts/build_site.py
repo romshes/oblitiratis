@@ -14,5 +14,6 @@ if syc.exists():
     data["cmp"] = compare_data(root)
 blob = json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
 html = (root / "site" / "template.html").read_text().replace("__DATA__", blob)
+html = html.replace("</body>", "<script>\n" + (root / "site" / "explain.js").read_text() + "\n</script>\n</body>", 1)
 (root / "results.html").write_text(html)
 print("wrote results.html", len(html), "bytes")
