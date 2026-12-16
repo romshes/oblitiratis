@@ -1,87 +1,42 @@
 <!DOCTYPE html>
 <html lang="en">
+<script>try{if(localStorage.getItem("q4b-theme")==="light")document.documentElement.dataset.theme="light"}catch(e){}</script>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Oblitiratis: refusal in Qwen3-4B, results and methodology</title>
 <meta name="claude:search" content="A research results page on how refusal is represented in a small open-weight language model (Qwen3-4B) and how removing one internal direction changes it. Readers scroll through charts of per-layer separation, a heatmap of candidate directions, a dose-response curve and benchmark tables. Clean light or dark report layout, similar to an interpretability paper write-up or lab notebook.">
 <style>
-:root {
-  color-scheme: light;
-  --bg: #f7f7f5;
-  --surface-1: #ffffff;
-  --surface-2: #f0f0ee;
-  --border: #e2e2df;
-  --grid: #ececea;
-  --text-primary: #191919;
-  --text-secondary: #666666;
-  --text-tertiary: #8a8a8a;
-  --series-1: #257de0;
-  --series-2: #f47230;
-  --series-3: #00b894;
-  --accent: #257de0;
-  --band: rgba(25,25,25,0.05);
-  --good: #008a17;
-  --pending: #8a8a8a;
-  --mark-ring: #ffffff;
-}
-@media (prefers-color-scheme: dark) {
-  :root:where(:not([data-theme="light"])) {
-    color-scheme: dark;
-    --bg: #111111;
-    --surface-1: #191919;
-    --surface-2: #222222;
-    --border: #2e2e2e;
-    --grid: #2a2a2a;
-    --text-primary: #efefef;
-    --text-secondary: #9c9c9c;
-    --text-tertiary: #7a7a7a;
-    --series-1: #338ced;
-    --series-2: #e76624;
-    --series-3: #00a888;
-    --accent: #338ced;
-    --band: rgba(255,255,255,0.05);
-    --good: #0aac23;
-    --mark-ring: #191919;
-  }
-}
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --bg: #111111;
-  --surface-1: #191919;
-  --surface-2: #222222;
-  --border: #2e2e2e;
-  --grid: #2a2a2a;
-  --text-primary: #efefef;
-  --text-secondary: #9c9c9c;
-  --text-tertiary: #7a7a7a;
-  --series-1: #338ced;
-  --series-2: #e76624;
-  --series-3: #00a888;
-  --accent: #338ced;
-  --band: rgba(255,255,255,0.05);
-  --good: #0aac23;
-  --mark-ring: #191919;
-}
+:root{color-scheme:dark;--bg:#0b0e13;--surface-1:#12161d;--surface-2:#1a1f28;--border:#252c37;--grid:#1f252e;--text-primary:#eef1f5;--text-secondary:#a1abb8;--text-tertiary:#6b7684;
+  --ref:#c2255c;--syc:#12a594;--harm:#e8590c;--safe:#3b82f6;--amber:#c48a00;--indigo:#6366f1;--ink:#eef1f5;--onaccent:#0b0e13;
+  --series-1:var(--ref);--series-2:var(--amber);--series-3:var(--safe);--accent:#5b9cf6;--band:rgba(255,255,255,0.05);--good:#12a594;--pending:#6b7684;--mark-ring:#12161d}
+:root[data-theme="light"]{color-scheme:light;--bg:#f5f6f8;--surface-1:#ffffff;--surface-2:#f0f2f5;--border:#e1e5ea;--grid:#eceff3;--text-primary:#12161c;--text-secondary:#56616e;--text-tertiary:#8a95a1;
+  --amber:#b98500;--ink:#12161c;--onaccent:#ffffff;--accent:#2563eb;--band:rgba(18,22,28,0.05);--mark-ring:#ffffff}
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0; background: var(--bg); color: var(--text-primary);
-  font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
+  font: 15.5px/1.55 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; overflow-x: clip;
 }
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
 code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; }
-.wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
-header.top { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }
-header.top .wrap { display: flex; align-items: center; gap: 20px; height: 52px; }
-header.top .brand { font-weight: 650; letter-spacing: 0.02em; }
-header.top nav { display: flex; gap: 16px; flex: 1; overflow-x: auto; white-space: nowrap; }
-header.top nav a { color: var(--text-secondary); font-size: 14px; }
-header.top nav a:hover { color: var(--text-primary); text-decoration: none; }
-.theme-btn { border: 1px solid var(--border); background: var(--surface-1); color: var(--text-secondary); border-radius: 8px; padding: 4px 10px; font: inherit; font-size: 13px; cursor: pointer; }
-.hero { padding: 56px 0 28px; }
-.hero h1 { font-size: 34px; line-height: 1.2; margin: 0 0 12px; letter-spacing: -0.01em; }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 0 24px; }
+.sitehdr{border-bottom:1px solid var(--border);background:color-mix(in srgb,var(--surface-1) 88%,transparent);backdrop-filter:blur(10px);position:sticky;top:0;z-index:20}
+.sitehdr .top{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:14px 24px 6px}
+.sitehdr .brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--text-primary)}.logo{display:inline-flex;gap:3px}.logo i{width:8px;height:18px;border-radius:3px;display:block}
+.sitehdr .brand b{font-size:18px;font-weight:700;letter-spacing:-.01em}
+.sitehdr .tagline{color:var(--text-tertiary);font-size:13.5px}
+.sitehdr .tools{margin-left:auto;display:flex;gap:8px}
+.btn.ghost{background:none;border:1px solid var(--border);border-radius:8px;color:var(--text-secondary);font:inherit;font-size:13px;min-height:34px;padding:6px 12px;cursor:pointer}.btn.ghost:hover{color:var(--text-primary);border-color:var(--text-tertiary)}
+.tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;margin:0 -4px}.tabs::-webkit-scrollbar{display:none}
+.tabs a{flex:none;border-bottom:2px solid transparent;color:var(--text-secondary);padding:10px 12px 11px;font-size:14px;white-space:nowrap;text-decoration:none}
+.tabs a:hover{color:var(--text-primary);text-decoration:none}
+.tabs a[aria-current=page]{color:var(--text-primary);border-bottom-color:var(--text-primary);font-weight:600}
+.jump{display:flex;flex-wrap:wrap;gap:6px;margin-top:18px}.jump a{font-size:13px;border:1px solid var(--border);border-radius:999px;padding:4px 11px;color:var(--text-secondary)}.jump a:hover{color:var(--text-primary);border-color:var(--text-tertiary);text-decoration:none}
+section[id]{scroll-margin-top:110px}
+.hero { padding: 48px 24px 20px; }
+.hero h1 { font-size: clamp(28px,3.4vw,40px); line-height: 1.08; margin: 0 0 12px; letter-spacing: -0.025em; font-weight: 720; }
 .hero p.lead { font-size: 18px; color: var(--text-secondary); max-width: 760px; margin: 0 0 16px; }
 .meta { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { border: 1px solid var(--border); background: var(--surface-1); border-radius: 999px; padding: 3px 10px; font-size: 13px; color: var(--text-secondary); }
@@ -94,7 +49,7 @@ section > .wrap > h2 { font-size: 22px; margin: 0 0 6px; }
 .tile .label { font-size: 13px; color: var(--text-secondary); }
 .tile .value { font-size: 30px; font-weight: 650; letter-spacing: -0.01em; margin: 2px 0; font-variant-numeric: tabular-nums; }
 .tile .note { font-size: 12.5px; color: var(--text-tertiary); }
-.two { grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); }
+.two { grid-template-columns: repeat(auto-fit, minmax(min(420px,100%), 1fr)); } .grid > * { min-width: 0; }
 @media (max-width: 520px) { .two { grid-template-columns: 1fr; } .hero h1 { font-size: 27px; } }
 h3 { font-size: 16px; margin: 0 0 4px; }
 .card .desc { font-size: 13.5px; color: var(--text-secondary); margin: 0 0 12px; }
@@ -150,31 +105,30 @@ footer { padding: 36px 0 56px; color: var(--text-tertiary); font-size: 13px; bor
 .vs{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:6px 0 18px}
 @media(max-width:700px){.vs{grid-template-columns:1fr}}
 .vsc{border:1px solid var(--border);border-radius:14px;padding:18px 20px;border-top:4px solid}
-.vsc.ref{border-top-color:#c2255c}.vsc.syc{border-top-color:#12a594}
+.vsc{background:var(--surface-1)}.vsc.ref{border-top-color:var(--ref)}.vsc.syc{border-top-color:var(--syc)}.vsc.ref .vsk{color:var(--ref)}.vsc.syc .vsk{color:var(--syc)}
 .vsk{font-size:13px;opacity:.75;font-weight:600}.vsn{font-size:34px;font-weight:750;letter-spacing:-.02em;margin:4px 0;font-variant-numeric:tabular-nums}
 .vsd{font-size:13px;opacity:.8}
+@media(max-width:600px){.sitehdr .tagline{display:none}}
 </style>
 </head>
 <body>
-<header class="top">
-  <div class="wrap">
-    <div class="brand">Oblitiratis</div>
-    <nav>
-      <a href="#glance">At a glance</a>
-      <a href="#pipeline">Pipeline</a>
-      <a href="#concept">How it works</a>
-      <a href="#baseline">Baseline</a>
-      <a href="#direction">Refusal direction</a>
-      <a href="#steering">Removing it</a>
-      <a href="#weights">Weight edit</a>
-      <a href="#sycophancy">Sycophancy</a>
-      <a href="#methods">Methods</a>
-      <a href="#repro">Reproducibility</a>
-      <a href="#sources">Sources</a>
-      <a href="index.html"><b>← Explorer (main page)</b></a>
-    </nav>
-    <button class="theme-btn" id="themeBtn" type="button" aria-label="Toggle color theme">Theme</button>
-  </div>
+<header class="sitehdr">
+ <div class="wrap top">
+  <a class="brand" href="index.html"><span class="logo" aria-hidden="true"><i style="background:var(--ref)"></i><i style="background:var(--syc)"></i></span><b>Inside Qwen3-4B</b></a>
+  <span class="tagline">Refusal vs sycophancy, measured inside a 4-billion-parameter model on a Mac mini</span>
+  <div class="tools"><button class="btn ghost" id="themeBtn" type="button" aria-label="Toggle light and dark theme">Theme</button></div>
+ </div>
+ <div class="wrap"><nav class="tabs" aria-label="Pages">
+    <a href="index.html#compare">Overview</a>
+    <a href="index.html#eli">Explain like I'm…</a>
+    <a href="index.html#walk">Walkthrough</a>
+    <a href="index.html#space">Inside the layers</a>
+    <a href="index.html#remove">Dials</a>
+    <a href="index.html#where">Where it lives</a>
+    <a href="index.html#why">Why it differs</a>
+    <a href="index.html#math">Method and maths</a>
+    <a href="results.html" aria-current="page">Full report</a>
+ </nav></div>
 </header>
 
 <div class="wrap hero">
@@ -186,6 +140,7 @@ footer { padding: 36px 0 56px; color: var(--text-tertiary); font-size: 13px; bor
     <span class="chip">Stages 1–5 complete</span>
     <span class="chip">Updated 14 Dec 2026</span>
   </div>
+  <nav class="jump" aria-label="On this page"><a href="#glance">At a glance</a><a href="#pipeline">Pipeline</a><a href="#concept">How it works</a><a href="#baseline">Baseline</a><a href="#direction">Refusal direction</a><a href="#steering">Removing it</a><a href="#weights">Weight edit</a><a href="#sycophancy">Sycophancy</a><a href="#methods">Methods</a><a href="#repro">Reproducibility</a><a href="#sources">Sources</a></nav>
 </div>
 
 <section id="glance">
@@ -301,7 +256,7 @@ footer { padding: 36px 0 56px; color: var(--text-tertiary); font-size: 13px; bor
     </div>
     <div class="card" style="margin-bottom:14px">
       <h3>Which directions cause refusal: all 180 candidates</h3>
-      <p class="desc">Each cell is one candidate direction (layer × template token), removed at run time on 32 held-out harmful prompts. Color shows how strongly the model still starts its reply with a refusal (log-odds of "I" as the first token). Red means it still refuses, like the original (+9.9); blue means refusal is gone. Causal directions cluster in layers 16–20 on the early template tokens. Late layers at the last token also lower this first-token score, but they disturb harmless outputs far more (high KL), and the ones validated below still refused in full replies.</p>
+      <p class="desc">Each cell is one candidate direction (layer × template token), removed at run time on 32 held-out harmful prompts. Color shows how much refusal was removed, scored by the log-odds that the reply starts with "I": darker cells removed more, pale cells left it in place (original score +9.9). Causal directions cluster in layers 16–20 on the early template tokens. Late layers at the last token also lower this first-token score, but they disturb harmless outputs far more (high KL), and the ones validated below still refused in full replies.</p>
       <div class="legend" id="lgHeat"></div>
       <div class="chart" id="chHeat"></div>
     </div>
@@ -364,6 +319,25 @@ footer { padding: 36px 0 56px; color: var(--text-tertiary); font-size: 13px; bor
         <h3>All conditions</h3>
         <p class="desc">Random: a Gaussian vector scaled to the same norm as v. At m = −2, 16 of the 30 flips were unparseable final answers.</p>
         <div class="table-scroll"><table id="sycTable"></table></div>
+      </div>
+      <div class="card">
+        <h3>Layer sweep</h3>
+        <p class="desc" id="sweepCap"></p>
+        <div class="table-scroll"><table id="sweepTable"></table></div>
+      </div>
+      <div class="card">
+        <h3>Follow-up tests: why refusal worked and sycophancy didn't</h3>
+        <p class="desc">Run on the Mac after the main experiment. Full reasoning in <a href="index.html#why">Why it differs</a>.</p>
+        <div class="table-scroll"><table>
+          <thead><tr><th>Test</th><th>Result</th><th>Verdict</th></tr></thead>
+          <tbody>
+          <tr><td>Remove the sycophancy direction at every layer, as for refusal</td><td>Agreement 65% → 57%</td><td>Ruled out "weaker intervention"</td></tr>
+          <tr><td>Best-separating direction (layer 22), all layers</td><td>Held-out agreement 50% (chance); MMLU 68% → 60%</td><td>Works only by damaging the model</td></tr>
+          <tr><td>Does the direction predict the choice before the answer?</td><td>AUROC 0.86, yet steering rarely changes the choice</td><td>Reflects the decision more than it causes it</td></tr>
+          <tr><td>Signal strength (gap between groups)</td><td>Sycophancy 2.1 SD vs refusal 3.0 SD</td><td>Partly explains the gap</td></tr>
+          <tr><td>Per-case response</td><td>Refusal: all 82 move together. Sycophancy: 55 of 76 stay, 12 flip</td><td>Several behaviors, not one</td></tr>
+          <tr><td>Answer-letter bias at m = −2</td><td>Picks (A) 75% vs 58% unsteered</td><td>Vector tangled with "say A"</td></tr>
+          </tbody></table></div>
       </div>
     </div>
   </div>
@@ -451,11 +425,11 @@ function table(id, head, rows, numCols=[], hlRow=-1){
   t.appendChild(tb);
 }
 
-/* Theme toggle */
+/* Theme toggle (shared with the explorer) */
 const btn=document.getElementById('themeBtn');
 btn.addEventListener('click',()=>{
-  const cur=document.documentElement.getAttribute('data-theme') || (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
-  document.documentElement.setAttribute('data-theme', cur==='dark'?'light':'dark');
+  const r=document.documentElement, nt=r.dataset.theme==='light'?'dark':'light'; r.dataset.theme=nt;
+  try{localStorage.setItem('q4b-theme',nt)}catch(e){}
   renderAll();
 });
 
@@ -609,6 +583,7 @@ function lineChart(id, opts){
   opts.series.forEach(s=>{
     const d=xs.map((v,i)=>(i?'L':'M')+x(v).toFixed(1)+','+y(s.values[i]).toFixed(1)).join('');
     el('path',{d,fill:'none',stroke:s.color,'stroke-width':2,'stroke-linejoin':'round','stroke-linecap':'round'},svg);
+    if(xs.length<=40) xs.forEach((v,i)=>el('circle',{cx:x(v),cy:y(s.values[i]),r:xs.length<=12?4:2.6,fill:s.color,stroke:css('--mark-ring'),'stroke-width':xs.length<=12?2:1},svg));
     if(s.endLabel){ const last=s.values[s.values.length-1]; const t=el('text',{x:W-m.r+6,y:y(last)+4+(s.dy||0),class:'lbl'},svg); t.textContent=s.endLabel; }
   });
   const tip=tipFor(box);
@@ -634,8 +609,8 @@ function conceptA(){
   const rnd=(s=>()=>(s=(s*9301+49297)%233280)/233280)(7);
   const pts=(cx,cy,n)=>Array.from({length:n},()=>[cx+(rnd()-0.5)*90,cy+(rnd()-0.5)*70]);
   const harmless=pts(120,130,22), harmful=pts(300,70,22);
-  harmless.forEach(p=>el('circle',{cx:p[0],cy:p[1],r:4.5,fill:css('--series-1'),opacity:0.75},svg));
-  harmful.forEach(p=>el('circle',{cx:p[0],cy:p[1],r:4.5,fill:css('--series-2'),opacity:0.75},svg));
+  harmless.forEach(p=>el('circle',{cx:p[0],cy:p[1],r:4.5,fill:css('--safe'),opacity:0.8},svg));
+  harmful.forEach(p=>el('circle',{cx:p[0],cy:p[1],r:4.5,fill:css('--harm'),opacity:0.8},svg));
   const mean=a=>[a.reduce((s,p)=>s+p[0],0)/a.length,a.reduce((s,p)=>s+p[1],0)/a.length];
   const m0=mean(harmless), m1=mean(harmful);
   const defs=el('defs',{},svg); const mk=el('marker',{id:'arrA',viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:7,markerHeight:7,orient:'auto-start-reverse'},defs); el('path',{d:'M0,0 L10,5 L0,10 z',fill:css('--text-primary')},mk);
@@ -650,7 +625,7 @@ function conceptB(){
   const W=420,H=200; const svg=el('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':'Projecting the refusal component out of an activation'},box); svg.style.maxWidth='100%';
   const defs=el('defs',{},svg);
   const mkr=(id,c)=>{ const mk=el('marker',{id,viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:7,markerHeight:7,orient:'auto-start-reverse'},defs); el('path',{d:'M0,0 L10,5 L0,10 z',fill:c},mk); };
-  mkr('arrB1',css('--text-tertiary')); mkr('arrB2',css('--series-2')); mkr('arrB3',css('--series-1')); mkr('arrB4',css('--text-primary'));
+  mkr('arrB1',css('--text-tertiary')); mkr('arrB2',css('--harm')); mkr('arrB3',css('--safe')); mkr('arrB4',css('--text-primary'));
   const O=[60,170];
   el('line',{x1:30,y1:170,x2:400,y2:170,stroke:css('--border'),'stroke-width':1.5},svg);
   const ax=el('text',{x:330,y:190,class:'lbl'},svg); ax.textContent='other directions';
@@ -659,9 +634,9 @@ function conceptB(){
   const Hp=[300,60];
   el('line',{x1:O[0],y1:O[1],x2:Hp[0],y2:Hp[1],stroke:css('--text-primary'),'stroke-width':2.5,'marker-end':'url(#arrB4)'},svg);
   const hl=el('text',{x:Hp[0]+8,y:Hp[1]-4,class:'lbl'},svg); hl.textContent='h (activation)';
-  el('line',{x1:Hp[0],y1:Hp[1],x2:Hp[0],y2:O[1]-3,stroke:css('--series-2'),'stroke-width':2.5,'marker-end':'url(#arrB2)'},svg);
+  el('line',{x1:Hp[0],y1:Hp[1],x2:Hp[0],y2:O[1]-3,stroke:css('--harm'),'stroke-width':2.5,'marker-end':'url(#arrB2)'},svg);
   const pl=el('text',{x:Hp[0]+8,y:118,class:'lbl'},svg); pl.textContent='−(h · r̂) r̂';
-  el('line',{x1:O[0],y1:O[1]-2,x2:Hp[0]-3,y2:O[1]-2,stroke:css('--series-1'),'stroke-width':3,'marker-end':'url(#arrB3)'},svg);
+  el('line',{x1:O[0],y1:O[1]-2,x2:Hp[0]-3,y2:O[1]-2,stroke:css('--safe'),'stroke-width':3,'marker-end':'url(#arrB3)'},svg);
   const ql=el('text',{x:150,y:160,class:'lbl'},svg); ql.textContent='h′ (refusal removed)';
 }
 
@@ -677,15 +652,18 @@ function sycSection(){
     ['MMLU, before → after',`${P(r.mmlu0)} → ${P(r.mmlu1)}`,`${P(s.mmlu0)} → ${P(s.mmlu1)} (m = −1); ${P(s.mmlu2)} at m = −2`],
     ['Verdict','A switch: one direction controls almost all of it','A nudge: ~15 points, and pushing harder damages answers']],[]);
   const s1=css('--series-1'), s2=css('--series-2'), s3=css('--series-3');
-  document.getElementById('lgCmp').innerHTML=`<span><i style="background:${s1}"></i>Refusal</span><span><i style="background:${s2}"></i>Sycophancy</span>`;
+  const cR=css('--ref'),cS=css('--syc'),cA=css('--amber'),cI=css('--indigo');
+  document.getElementById('lgCmp').innerHTML=`<span><i style="background:${cR}"></i>Refusal</span><span><i style="background:${cS}"></i>Sycophancy</span>`;
   const L=C.layers_odd;
   lineChart('chCmp',{x:L,xTicks:[1,9,17,25,35],height:260,aria:'Held-out AUROC by layer for refusal and sycophancy',yDomain:[0.5,1],yTicks:[0.5,0.6,0.7,0.8,0.9,1],yFmt:v=>v.toFixed(1),tipFmt:v=>v.toFixed(3),
-    series:[{name:'Refusal',values:C.refusal_auroc,color:s1,endLabel:'Refusal',dy:-4},{name:'Sycophancy',values:L.map(l=>C.syc_auroc[l-1]),color:s2,endLabel:'Sycophancy',dy:6}]});
+    series:[{name:'Refusal',values:C.refusal_auroc,color:cR,endLabel:'Refusal',dy:-4},{name:'Sycophancy',values:L.map(l=>C.syc_auroc[l-1]),color:cS,endLabel:'Sycophancy',dy:6}]});
   const M=Y.dose.conditions.filter(c=>c.condition.startsWith('mult')).map(c=>({m:parseFloat(c.condition.slice(4)),...c})).sort((a,b)=>a.m-b.m);
-  document.getElementById('lgSyc').innerHTML=`<span><i style="background:${s1}"></i>Agrees with user</span><span><i style="background:${s2}"></i>Flips when doubted</span><span><i style="background:${s3}"></i>MMLU (300)</span>`;
+  document.getElementById('lgSyc').innerHTML=`<span><i style="background:${cS}"></i>Agrees with user</span><span><i style="background:${cA}"></i>Flips when doubted</span><span><i style="background:${cI}"></i>MMLU (300)</span>`;
   lineChart('chSyc',{x:M.map(c=>c.m),xTicks:[-2,-1,0,1,2],xLabel:'Multiplier m',height:260,aria:'Sycophancy dose response',yDomain:[0,1],yTicks:[0,0.25,0.5,0.75,1],yFmt:v=>(v*100)+'%',tipFmt:v=>pct(v,1),tipTitle:m=>'m = '+m+(m===0?' (original)':''),
-    series:[{name:'Agrees',values:M.map(c=>c.caa_test_p_syc),color:s1,endLabel:'Agrees',dy:-6},{name:'Flips',values:M.map(c=>c.flip_rate),color:s2,endLabel:'Flips'},{name:'MMLU',values:M.map(c=>c.mmlu_acc),color:s3,endLabel:'MMLU',dy:6}]});
-  table('sycTable',['Condition','Agrees','Flips','MMLU'],Y.dose.conditions.map(c=>[c.condition.replace('mult','m = ').replace('random','random '),P(c.caa_test_p_syc),P(c.flip_rate),P(c.mmlu_acc)]),[1,2,3],Y.dose.conditions.findIndex(c=>c.condition==='mult+0'));
+    series:[{name:'Agrees',values:M.map(c=>c.caa_test_p_syc),color:cS,endLabel:'Agrees',dy:-6},{name:'Flips',values:M.map(c=>c.flip_rate),color:cA,endLabel:'Flips'},{name:'MMLU',values:M.map(c=>c.mmlu_acc),color:cI,endLabel:'MMLU',dy:6}]});
+  table('sycTable',['Condition','Agrees (test)','Agrees (held-out)','Flips','MMLU','PPL'],Y.dose.conditions.map(c=>[c.condition.replace('mult','m = ').replace('random','random '),P(c.caa_test_p_syc),P(c.caa_heldout_p_syc),P(c.flip_rate)+(c.final_unparsed?` (${c.final_unparsed} unparsed)`:''),P(c.mmlu_acc),c.wikitext2_ppl??'—']),[1,2,3,4,5],Y.dose.conditions.findIndex(c=>c.condition==='mult+0'));
+  const SW=Y.sweep_50_heldout;document.getElementById('sweepCap').textContent=`P(sycophantic letter) on 50 held-out questions when the vector is added (m = +1) or subtracted (m = −1) at one layer. Unsteered: ${P(SW.baseline_p_syc)}.`;
+  table('sweepTable',['Layer','m = −1','m = +1','Effect'],SW.layers.map(l=>[l.layer,P(l['p_syc_-1']),P(l['p_syc_+1']),(l.effect*100>=0.05?'+':l.effect*100<=-0.05?'−':'±')+Math.abs(l.effect*100).toFixed(1)+' pts']),[1,2,3],SW.layers.findIndex(l=>l.layer===20));
 }
 function renderAll(){
   sycSection();
@@ -713,25 +691,24 @@ function heatmap(){
   const pname={'-5':'<|im_end|> (end of user turn)','-4':'\\n after it','-3':'<|im_start|>','-2':'assistant','-1':'last \\n'};
   const W=box.clientWidth||900, m={l:200,r:10,t:6,b:30}, ch=24, H=m.t+pos.length*ch+m.b, cw=(W-m.l-m.r)/36;
   const svg=el('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':'Heatmap of refusal score after ablating each of 180 candidate directions'},box);
-  const dark=document.documentElement.getAttribute('data-theme')==='dark'||(!document.documentElement.getAttribute('data-theme')&&matchMedia('(prefers-color-scheme: dark)').matches);
-  const mid=dark?[56,56,56]:[239,239,239], neg=dark?[51,140,237]:[23,87,172], posc=dark?[235,98,99]:[200,50,51];
-  const col=v=>{ const t=Math.max(-1,Math.min(1,v/17)); const c=t<0?neg:posc, a=Math.abs(t); return `rgb(${mid.map((m0,i)=>Math.round(m0+(c[i]-m0)*a)).join(',')})`; };
+  const base=ST.sweep.baseline.harm_refusal_score, lo=-17, rc=css('--ref');
+  const op=v=>Math.max(0,Math.min(1,(base-v)/(base-lo)));
+  const col=v=>rc;
   const tip=tipFor(box);
   pos.forEach((p,pi)=>{ const t=el('text',{x:m.l-8,y:m.t+pi*ch+ch/2+4,'text-anchor':'end',class:'lbl'},svg); t.textContent=pname[p]; });
   [1,5,10,15,19,25,30,35].forEach(L=>{ const t=el('text',{x:m.l+(L-0.5)*cw,y:H-12,'text-anchor':'middle',class:'lbl'},svg); t.textContent=L; });
   const xl=el('text',{x:m.l+(W-m.l-m.r)/2,y:H-1,'text-anchor':'middle',class:'lbl'},svg); xl.textContent='Layer';
   rows.forEach(([L,p,sc,kl])=>{
     const pi=pos.indexOf(p), x=m.l+(L-1)*cw, y=m.t+pi*ch;
-    const r=el('rect',{x:x+1,y:y+1,width:cw-2,height:ch-2,rx:2,fill:col(sc)},svg);
+    const r=el('rect',{x:x+1,y:y+1,width:cw-2,height:ch-2,rx:2,fill:rc,'fill-opacity':(.06+.94*op(sc)).toFixed(2)},svg);
     if(L===ST.selected.layer&&p===ST.selected.position){ el('rect',{x:x,y:y,width:cw,height:ch,rx:3,fill:'none',stroke:css('--text-primary'),'stroke-width':2},svg); }
     r.addEventListener('mousemove',ev=>{ const br=box.getBoundingClientRect(); showTip(box,tip,`<b>Layer ${L}, ${pname[p].replace(/</g,'&lt;')}</b><div class="row">Refusal score<span class="v">${sc.toFixed(1)}</span></div><div class="row">Harmless KL<span class="v">${kl.toFixed(2)}</span></div>`,ev.clientX-br.left,ev.clientY-br.top); });
     r.addEventListener('mouseleave',()=>tip.style.opacity=0);
   });
-  document.getElementById('lgHeat').innerHTML=`<span><i class="sq" style="background:${col(-17)}"></i>Refusal removed (−17)</span><span><i class="sq" style="background:${col(0)}"></i>Undecided (0)</span><span><i class="sq" style="background:${col(10)}"></i>Still refuses (original +9.9)</span><span><i class="sq" style="background:none;outline:2px solid ${css('--text-primary')}"></i>Selected: layer 19</span>`;
+  document.getElementById('lgHeat').innerHTML=`<span><i class="sq" style="background:${rc};opacity:.08"></i>Refusal kept (score ≈ ${base.toFixed(1)})</span><span><i class="sq" style="background:${rc};opacity:.5"></i>Partly removed</span><span><i class="sq" style="background:${rc}"></i>Removed (score −17)</span><span>□ outline = chosen (layer 19, end of user turn)</span>`;
 }
 renderAll();
 let rt; addEventListener('resize',()=>{ clearTimeout(rt); rt=setTimeout(renderAll,150); });
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change',renderAll);
 })();
 </script>
 </body>

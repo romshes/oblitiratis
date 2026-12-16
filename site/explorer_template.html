@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+<script>try{if(localStorage.getItem("q4b-theme")==="light")document.documentElement.dataset.theme="light"}catch(e){}</script>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -20,10 +21,10 @@ header{border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--pa
 .tools{margin-left:auto;display:flex;gap:8px}.btn.ghost{background:none;font-size:13px;min-height:34px;padding:6px 12px;text-decoration:none;color:var(--ink2)}.btn.ghost:hover{color:var(--ink);border-color:var(--ink3)}
 .tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;margin:0 -4px}.tabs::-webkit-scrollbar{display:none}
 .tabs button{flex:none;background:none;border:0;border-bottom:2px solid transparent;color:var(--ink2);padding:10px 12px 11px;font:inherit;font-size:14px;cursor:pointer;white-space:nowrap}
-.tabs button:hover{color:var(--ink)}
+.tabs button:hover,.tabs a.tablink:hover{color:var(--ink)}.tabs a.tablink{flex:none;border-bottom:2px solid transparent;color:var(--ink2);padding:10px 12px 11px;font-size:14px;white-space:nowrap;text-decoration:none}
 .tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ink);font-weight:600}
 .tabs button:focus-visible,button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--safe);outline-offset:2px}
-main{padding:48px 24px 80px}
+main.wrap{padding:44px 24px 80px}
 .view{display:none}.view.on{display:block}
 .lead h2{font-size:clamp(28px,3.4vw,40px);line-height:1.08;margin:0 0 10px;letter-spacing:-.025em;font-weight:720}
 .lead{margin-bottom:22px}.lead p{color:var(--ink2);max-width:820px;margin:0;font-size:17px;line-height:1.6}
@@ -93,6 +94,14 @@ th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left}th{co
 .hd{font-size:16px;color:var(--ink)}.hs{font-size:13.5px;color:var(--ink3);margin-top:6px}.hvs{align-self:center;color:var(--ink3);font-weight:700;font-size:15px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 .hgrid.nofig{grid-template-columns:1fr!important;max-width:820px}
+.purpose{margin-bottom:8px}.purpose h2{font-size:clamp(28px,3.4vw,40px);line-height:1.08;margin:6px 0 12px;letter-spacing:-.025em;font-weight:720}
+.purpose>p{color:var(--ink2);max-width:860px;margin:0 0 18px;font-size:17px;line-height:1.6}
+.kick{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);font-weight:600}
+.pcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:14px}
+.pc{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}.pc b{display:block;font-size:16px;margin:8px 0 4px}.pc p{margin:0;color:var(--ink2);font-size:14.5px}
+.pn{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--panel2);border:1px solid var(--line);font-size:13px;font-weight:700}
+.lead h2{margin-top:6px}
+@media(max-width:600px){.top .sub{display:none}}
 </style>
 </head>
 <body>
@@ -100,7 +109,7 @@ th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left}th{co
  <div class="wrap top">
   <div class="brand"><span class="logo" aria-hidden="true"><i style="background:var(--ref)"></i><i style="background:var(--syc)"></i></span><h1>Inside Qwen3-4B</h1></div>
   <span class="sub">Refusal vs sycophancy, measured inside a 4-billion-parameter model on a Mac mini</span>
-  <div class="tools"><a class="btn ghost" href="results.html">Full results page ↗</a><button class="btn ghost" id="theme" type="button" aria-label="Toggle light and dark theme">Theme</button></div>
+  <div class="tools"><button class="btn ghost" id="theme" type="button" aria-label="Toggle light and dark theme">Theme</button></div>
  </div>
  <div class="wrap"><nav class="tabs" role="tablist">
     <button role="tab" data-v="compare" aria-selected="true">Overview</button>
@@ -111,7 +120,7 @@ th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left}th{co
     <button role="tab" data-v="where" aria-selected="false">Where it lives</button>
     <button role="tab" data-v="why" aria-selected="false">Why it differs</button>
     <button role="tab" data-v="math" aria-selected="false">Method and maths</button>
-    <button role="tab" data-v="results" aria-selected="false">All results</button>
+    <a class="tablink" href="results.html">Full report</a>
  </nav></div>
 </header>
 
@@ -119,6 +128,17 @@ th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left}th{co
 <!-- Walkthrough -->
 <!-- Refusal vs sycophancy -->
 <section class="view on" id="compare">
+  <div class="purpose">
+    <div class="kick">What we are trying to do</div>
+    <h2>Can we find one behavior inside an AI model, and switch it off?</h2>
+    <p>An AI chatbot's habits, like refusing a harmful request or telling you what you want to hear, are not written down as rules anywhere. They emerge from billions of numbers inside the model. This project asks whether a behavior lives in one place we can point to, so it can be measured and changed directly, without retraining the model.</p>
+    <div class="pcards">
+      <div class="pc"><span class="pn">1</span><b>The question</b><p>Is a behavior stored as a single "direction" inside the model, like one dial, or is it spread across many parts?</p></div>
+      <div class="pc"><span class="pn">2</span><b>What we did</b><p>On a small open model (Qwen3-4B, running on a Mac mini) we tested two behaviors: <span style="color:var(--ref);font-weight:600">refusal</span> (saying no to harmful requests) and <span style="color:var(--syc);font-weight:600">sycophancy</span> (agreeing with the user even when they are wrong). For each, we compared the model's inner activity on contrasting examples, found the direction that differs, and turned it down.</p></div>
+      <div class="pc"><span class="pn">3</span><b>Why it matters</b><p>If a safety behavior is one dial, anyone with the model's files can turn it off: a real risk for open models. If a bad habit like sycophancy were one dial, it could be fixed precisely. Knowing which behaviors work this way tells us about both.</p></div>
+    </div>
+  </div>
+  <div class="kick" style="margin-top:34px">What we found</div>
   <div class="lead"><h2>One direction switches refusal off.<br>Sycophancy barely moves.</h2><p>Both behaviors were found the same way: contrast two sets of prompts, take the difference of the average activations, then intervene along that direction. The model reads both clearly, but only refusal behaves like a switch.</p></div>
   <div id="cmpBody"></div>
 </section>
@@ -326,11 +346,8 @@ def perplexity(model, ids, window=1024):      # WikiText-2
   </div>
 </section>
 
-<!-- All results -->
-<section class="view" id="results">
-  <div class="lead"><h2>All results, side by side</h2><p>Every measured number from the runs on the Mac mini, aggregates only. Refusal and safety are judged by Qwen3Guard-Gen-4B on full greedy replies.</p></div>
-  <div id="resBody"></div>
-</section>
+
+
 </main>
 
 <script id="data" type="application/json">__DATA__</script>
@@ -351,7 +368,7 @@ const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const tabs=[...document.querySelectorAll('.tabs [role=tab]')];
 function show(v){tabs.forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id===v));if(location.hash!=='#'+v)history.replaceState(null,'','#'+v);drawAll()}
 tabs.forEach(b=>b.addEventListener('click',()=>show(b.dataset.v)));
-$('#theme').addEventListener('click',()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==='light'?'dark':'light';drawAll()});
+$('#theme').addEventListener('click',()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==='light'?'dark':'light';try{localStorage.setItem('q4b-theme',r.dataset.theme)}catch(e){}drawAll()});
 
 /* ---------- shared scatter ---------- */
 function scatter(box,pts,o){
@@ -724,7 +741,7 @@ function resDraw(){
 }
 
 function drawAll(){const v=document.querySelector('.view.on').id;if(v==='compare')cmpDraw();if(v==='walk')wtDraw();if(v==='space'){spDraw();spSyc()}if(v==='remove'){rmDraw();sycDraw()}if(v==='where')whereDraw();if(v==='why')whyDraw();if(v==='eli')eliDraw();if(v==='math')mathFill();if(v==='results')resDraw()}
-const h0=location.hash.slice(1); if(['compare','eli','walk','space','remove','where','why','math','results'].includes(h0)) show(h0); else drawAll();
+const h0=location.hash.slice(1); if(h0==='results')location.replace('results.html'); if(['compare','eli','walk','space','remove','where','why','math','results'].includes(h0)) show(h0); else drawAll();
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(['compare','eli','walk','space','remove','where','why','math','results'].includes(h))show(h)});
 const ro=new ResizeObserver(()=>drawAll()); ro.observe(document.querySelector('main'));
 }
