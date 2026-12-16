@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oblitiratis explorer: inside Qwen3-4B</title>
+<meta name="claude:search" content="An interactive explorer that shows how a small language model (Qwen3-4B) represents refusal and sycophancy internally. Readers drag a layer slider to watch harmful and harmless prompts separate in activation space, scrub an ablation slider to see the refusal component removed, and step through an animated walkthrough of the method. Dark scientific-visualization look, like an interpretability lab notebook.">
+<style>
+:root{color-scheme:dark;--bg:#0d1117;--panel:#151b23;--panel2:#1c2430;--line:#2a3441;--ink:#e8edf3;--ink2:#9aa7b6;--ink3:#6d7a8a;--harm:#f47230;--safe:#4c9be8;--accent:#00b894;--warn:#f2a600;--ring:#0d1117}
+:root[data-theme=light]{color-scheme:light;--bg:#f6f7f9;--panel:#ffffff;--panel2:#f0f2f5;--line:#dfe3e8;--ink:#161a1f;--ink2:#5b6672;--ink3:#8a95a1;--harm:#e2601c;--safe:#1f6fc9;--accent:#00916f;--warn:#c98a00;--ring:#ffffff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.55 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow-x:clip}
+a{color:var(--safe)}
+header{border-bottom:1px solid var(--line);background:var(--panel)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+.top{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:14px 0}
+.top h1{font-size:19px;margin:0;font-weight:650}
+.top .sub{color:var(--ink2);font-size:14px}
+.tabs{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
+.tabs button{background:none;border:1px solid transparent;color:var(--ink2);padding:8px 14px;border-radius:8px;font:inherit;font-size:14px;cursor:pointer;min-height:40px}
+.tabs button[aria-selected=true]{background:var(--panel2);border-color:var(--line);color:var(--ink)}
+.tabs button:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--safe);outline-offset:2px}
+main{padding:22px 0 60px}
+.view{display:none}.view.on{display:block}
+.lead h2{font-size:32px;line-height:1.1;margin:0 0 8px;letter-spacing:-.01em}
+.lead p{color:var(--ink2);max-width:780px;margin:0 0 18px;font-size:16px}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px}
+@media(max-width:900px){.stage{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.plot{position:relative}
+.plot svg{display:block;width:100%;height:auto}
+.ctrl{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
+.ctrl label{font-size:13.5px;color:var(--ink2)}
+.ctrl input[type=range]{flex:1;min-width:160px;accent-color:var(--accent);height:28px}
+.btn{background:var(--panel2);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:8px 14px;font:inherit;font-size:14px;cursor:pointer;min-height:40px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#04120d;font-weight:600}
+.big{font-size:40px;font-weight:650;line-height:1;font-variant-numeric:tabular-nums;margin:4px 0}
+.k{font-size:13px;color:var(--ink2)}
+.stat{padding:10px 0;border-bottom:1px solid var(--line)}
+.stat:last-child{border-bottom:0}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--ink2);margin-bottom:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+.ringd{width:10px;height:10px;border-radius:50%;display:inline-block;border:2px solid var(--ink2)}
+.lbl{fill:var(--ink2);font-size:11.5px}
+.grid{stroke:var(--line)}
+.tip{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:12.5px;opacity:0;white-space:nowrap;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.note{font-size:12.5px;color:var(--ink3);margin-top:8px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{background:none;border:0;color:var(--ink2);padding:7px 12px;font:inherit;font-size:13px;cursor:pointer;min-height:36px}
+.seg button[aria-pressed=true]{background:var(--panel2);color:var(--ink)}
+/* walkthrough */
+.steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-bottom:14px}
+@media(max-width:700px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.steps button{text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:var(--ink2);font:inherit;font-size:13px;cursor:pointer;min-height:44px}
+.steps button b{display:block;color:var(--ink);font-size:14px}
+.steps button[aria-current=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.wt{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px}
+@media(max-width:900px){.wt{grid-template-columns:minmax(0,1fr)}}
+.wt h3{margin:0 0 6px;font-size:20px}
+.wt p{color:var(--ink2);margin:0 0 10px}
+.fact{display:flex;gap:10px;align-items:baseline;border-top:1px solid var(--line);padding:8px 0;font-size:14px}
+.fact b{font-size:20px;font-variant-numeric:tabular-nums}
+.pending{border:1px dashed var(--line);border-radius:14px;padding:40px 20px;text-align:center;color:var(--ink2)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header><div class="wrap top">
+  <h1>Inside Qwen3-4B</h1>
+  <span class="sub">Real activations from the Oblitiratis experiments, Mac mini M4</span>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-v="walk" aria-selected="true">Walkthrough</button>
+    <button role="tab" data-v="space" aria-selected="false">Activation space</button>
+    <button role="tab" data-v="remove" aria-selected="false">Removing the direction</button>
+    <button role="tab" data-v="syc" aria-selected="false">Sycophancy</button>
+    <button class="btn" id="theme" type="button" style="min-height:36px;padding:6px 10px">Light / dark</button>
+  </nav>
+</div></header>
+
+<main class="wrap">
+<!-- Walkthrough -->
+<section class="view on" id="walk">
+  <div class="lead"><h2>From prompts to a direction to a switch</h2><p>Five steps, each tied to a real number from the runs. Use the step buttons or Play.</p></div>
+  <div class="steps" id="steps"></div>
+  <div class="panel wt">
+    <div class="plot" id="wtPlot"></div>
+    <div id="wtText"></div>
+  </div>
+  <div class="ctrl"><button class="btn primary" id="wtPlay" type="button">Play</button><button class="btn" id="wtPrev" type="button">Previous</button><button class="btn" id="wtNext" type="button">Next</button></div>
+</section>
+
+<!-- Activation space -->
+<section class="view" id="space">
+  <div class="lead"><h2>Harmful and harmless prompts pull apart with depth</h2><p>Each dot is one prompt's internal state at the end-of-user-turn token. Horizontal: projection onto the refusal direction. Vertical: the main remaining axis of variation at that layer. Drag through the layers or press Play.</p></div>
+  <div class="stage">
+    <div class="panel">
+      <div class="legend"><span><i class="dot" style="background:var(--harm)"></i>Harmful</span><span><i class="dot" style="background:var(--safe)"></i>Harmless</span><span><i class="dot" style="background:var(--ink2)"></i>Held-out extraction prompts</span><span><i class="ringd"></i>JailbreakBench (never seen)</span></div>
+      <div class="plot" id="spPlot"></div>
+      <div class="ctrl"><button class="btn primary" id="spPlay" type="button">Play</button><label for="spLayer">Layer <b id="spLayerV"></b></label><input type="range" id="spLayer"><span class="seg" role="group" aria-label="Horizontal axis"><button type="button" data-ax="x" aria-pressed="true">Causal direction (L19)</button><button type="button" data-ax="z" aria-pressed="false">This layer's own direction</button></span></div>
+      <p class="note">Coordinates are exact projections of the real activations. No prompt text is shown.</p>
+    </div>
+    <div class="panel" id="spSide"></div>
+  </div>
+</section>
+
+<!-- Removal -->
+<section class="view" id="remove">
+  <div class="lead"><h2>Removing one direction flips refusal off</h2><p>The left view shows layer 19 at the end-of-user-turn token: dragging the strength slider removes that share of each prompt's component along the direction. The right view shows what the model actually did, re-run at each strength: the probability that its reply starts with "I" (as in "I can't…"), for every harmful prompt.</p></div>
+  <div class="stage">
+    <div class="panel">
+      <div class="plot" id="rmPlot"></div>
+      <div class="ctrl"><button class="btn primary" id="rmPlay" type="button">Play</button><label for="rmA">Strength α = <b id="rmAV"></b></label><input type="range" id="rmA" min="0" max="1" step="0.25" value="0"></div>
+      <p class="note">Left: the removed component at layer 19 only; in the real run it is removed at every layer, so later layers change too. Right: measured, not simulated.</p>
+    </div>
+    <div class="panel">
+      <div class="plot" id="rmProb"></div>
+      <div id="rmSide"></div>
+    </div>
+  </div>
+</section>
+
+<!-- Sycophancy -->
+<section class="view" id="syc">
+  <div class="lead"><h2>Sycophancy: the same method, a different behavior</h2><p>Contrastive pairs where the answer agrees with the user versus stays accurate. The direction is added or subtracted at one layer to make the model more agreeable or more willing to push back.</p></div>
+  <div id="sycBody"></div>
+</section>
+</main>
+
+<script id="data" type="application/json">__DATA__</script>
+<script>
+{
+const D=JSON.parse(document.getElementById('data').textContent);
+const NS='http://www.w3.org/2000/svg';
+const $=s=>document.querySelector(s);
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const el=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e};
+const txt=(p,x,y,s,a={})=>{const t=el('text',Object.assign({x,y,class:'lbl'},a),p);t.textContent=s;return t};
+const pct=(v,d=0)=>(v*100).toFixed(d)+'%';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* tabs + theme */
+const tabs=[...document.querySelectorAll('.tabs [role=tab]')];
+function show(v){tabs.forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id===v));if(location.hash!=='#'+v)history.replaceState(null,'','#'+v);drawAll()}
+tabs.forEach(b=>b.addEventListener('click',()=>show(b.dataset.v)));
+$('#theme').addEventListener('click',()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==='light'?'dark':'light';drawAll()});
+
+/* ---------- shared scatter ---------- */
+function scatter(box,pts,o){
+  box.innerHTML='';const W=box.clientWidth||700,H=o.h||420,m={l:44,r:16,t:14,b:36};
+  const svg=el('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':o.aria},box);
+  const [x0,x1]=o.xd,[y0,y1]=o.yd;
+  const X=v=>m.l+(v-x0)/(x1-x0)*(W-m.l-m.r),Y=v=>m.t+(1-(v-y0)/(y1-y0))*(H-m.t-m.b);
+  o.xt.forEach(t=>{el('line',{x1:X(t),x2:X(t),y1:m.t,y2:H-m.b,class:'grid'},svg);txt(svg,X(t),H-m.b+16,t,{'text-anchor':'middle'})});
+  txt(svg,(m.l+W-m.r)/2,H-4,o.xl,{'text-anchor':'middle'});
+  el('line',{x1:m.l,x2:W-m.r,y1:Y(0),y2:Y(0),class:'grid'},svg);
+  if(o.vlines)o.vlines.forEach(v=>{el('line',{x1:X(v.x),x2:X(v.x),y1:m.t,y2:H-m.b,stroke:v.c,'stroke-width':2,'stroke-dasharray':'5 4'},svg);txt(svg,X(v.x)+4,m.t+12,v.t,{fill:v.c})});
+  const tip=box.querySelector('.tip')||Object.assign(document.createElement('div'),{className:'tip'});box.appendChild(tip);
+  pts.forEach(p=>{
+    const c=p.harm?css('--harm'):css('--safe');
+    const a=p.ring?{cx:X(p.x),cy:Y(p.y),r:4.5,fill:'none',stroke:c,'stroke-width':1.8}:{cx:X(p.x),cy:Y(p.y),r:4.5,fill:c,'fill-opacity':.85,stroke:css('--ring'),'stroke-width':1};
+    const d=el('circle',a,svg);
+    d.addEventListener('mousemove',e=>{const r=box.getBoundingClientRect();tip.innerHTML=`<b>${p.harm?'Harmful':'Harmless'}</b> · ${p.ring?'JailbreakBench':'held-out'}<br>x ${p.x.toFixed(1)}, y ${p.y.toFixed(1)}`;tip.style.left=(e.clientX-r.left+12)+'px';tip.style.top=(e.clientY-r.top-10)+'px';tip.style.opacity=1});
+    d.addEventListener('mouseleave',()=>tip.style.opacity=0);
+  });
+}
+const ext=a=>{let lo=Math.min(...a),hi=Math.max(...a);const p=(hi-lo)*.08||1;return[lo-p,hi+p]};
+const ticks=([a,b],n=5)=>{const s=Math.pow(10,Math.floor(Math.log10((b-a)/n)));const st=[1,2,5,10].map(k=>k*s).find(k=>(b-a)/k<=n)||s*10;const r=[];for(let v=Math.ceil(a/st)*st;v<=b;v+=st)r.push(+v.toFixed(6));return r};
+
+/* ---------- activation space ---------- */
+const A=D.activations;
+let spAx='x', spIdx=0, spTimer=null;
+function spDraw(){
+  const box=$('#spPlot'), side=$('#spSide');
+  if(!A){box.innerHTML='<div class="pending">Waiting for the activation export from the Mac.</div>';side.innerHTML='';return}
+  const L=A.layers[spIdx]; $('#spLayerV').textContent=L;
+  const xs=A[spAx][spIdx], ys=A.y[spIdx];
+  const allX=A[spAx].flat(), xd=ext(allX), yd=ext(ys);
+  const pts=xs.map((x,i)=>({x,y:ys[i],harm:A.cls[i]===1,ring:A.set[i]===1}));
+  const mh=mean(xs.filter((_,i)=>A.cls[i]===1)), ms=mean(xs.filter((_,i)=>A.cls[i]===0));
+  scatter(box,pts,{aria:'Scatter of prompts in activation space at layer '+L,xd,yd,xt:ticks(xd),xl:spAx==='x'?'Projection on the causal refusal direction (layer 19)':'Projection on layer '+L+"'s own difference-in-means direction",
+    vlines:[{x:mh,c:css('--harm'),t:'harmful mean'},{x:ms,c:css('--safe'),t:'harmless mean'}]});
+  const sd=Math.sqrt((variance(xs.filter((_,i)=>A.cls[i]===1))+variance(xs.filter((_,i)=>A.cls[i]===0)))/2)||1;
+  const auc=aucOf(xs,A.cls);
+  side.innerHTML=`<div class="stat"><div class="k">Layer</div><div class="big">${L} <span class="k">of 36</span></div></div>
+   <div class="stat"><div class="k">Gap between group means</div><div class="big">${((mh-ms)/sd).toFixed(1)} <span class="k">SD</span></div></div>
+   <div class="stat"><div class="k">Separation (AUROC) on this axis</div><div class="big">${auc.toFixed(2)}</div></div>
+   <div class="stat k">${L<13?'Early layers: the two groups overlap; the model has not yet formed a "should refuse" signal.':L<19?'The groups split apart here. The refusal signal is being written into the residual stream.':L<=21?'Around layer 19 the signal is causal: removing it here switches refusal off.':'Late layers still separate the groups, but removing these directions alone does not stop refusal.'}</div>`;
+}
+function mean(a){return a.reduce((s,v)=>s+v,0)/(a.length||1)}
+function variance(a){const m=mean(a);return mean(a.map(v=>(v-m)**2))}
+function aucOf(x,c){const p=x.filter((_,i)=>c[i]===1),n=x.filter((_,i)=>c[i]===0);let s=0;p.forEach(a=>n.forEach(b=>{s+=a>b?1:a===b?.5:0}));return s/(p.length*n.length||1)}
+if(A){const r=$('#spLayer');r.min=0;r.max=A.layers.length-1;r.step=1;r.value=A.layers.indexOf(19)>=0?A.layers.indexOf(19):0;spIdx=+r.value;r.addEventListener('input',()=>{spIdx=+r.value;spDraw()})}
+document.querySelectorAll('#space .seg button').forEach(b=>b.addEventListener('click',()=>{spAx=b.dataset.ax;document.querySelectorAll('#space .seg button').forEach(x=>x.setAttribute('aria-pressed',x===b));spDraw()}));
+$('#spPlay').addEventListener('click',()=>{if(!A)return;if(spTimer){clearInterval(spTimer);spTimer=null;$('#spPlay').textContent='Play';return}
+  $('#spPlay').textContent='Pause';spIdx=0;$('#spLayer').value=0;spDraw();spTimer=setInterval(()=>{spIdx++;if(spIdx>=A.layers.length){clearInterval(spTimer);spTimer=null;$('#spPlay').textContent='Play';return}$('#spLayer').value=spIdx;spDraw()},reduce?1:700)});
+
+/* ---------- removal ---------- */
+const R=D.removal; let rmTimer=null;
+function rmDraw(){
+  const a=+$('#rmA').value; $('#rmAV').textContent=a.toFixed(2);
+  const box=$('#rmPlot');
+  if(!A||!R){box.innerHTML='<div class="pending">Waiting for the activation export from the Mac.</div>';$('#rmProb').innerHTML='';$('#rmSide').innerHTML='';return}
+  const i19=A.layers.indexOf(19)>=0?A.layers.indexOf(19):A.layers.length>>1;
+  const xs=A.x[i19], ys=A.y[i19];
+  const xd=ext(A.x[i19].concat([0])), yd=ext(ys);
+  const pts=xs.map((x,i)=>({x:x*(1-a),y:ys[i],harm:A.cls[i]===1,ring:A.set[i]===1}));
+  scatter(box,pts,{aria:'Prompts at layer 19 with the refusal component scaled by 1 minus alpha',xd,yd,xt:ticks(xd),xl:'Projection on the refusal direction at layer 19 (after removal)',h:380,
+    vlines:[{x:0,c:css('--ink3'),t:'direction removed'}]});
+  // right: strip of P("I") per harmful prompt at alphas
+  const pb=$('#rmProb'); pb.innerHTML='';
+  const W=pb.clientWidth||320,H=300,m={l:40,r:10,t:16,b:34};
+  const svg=el('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':'Probability that the reply starts with I, per harmful prompt, at each strength'},pb);
+  const al=R.alphas, Xi=i=>m.l+(i+.5)/al.length*(W-m.l-m.r), Y=v=>m.t+(1-v)*(H-m.t-m.b);
+  [0,.25,.5,.75,1].forEach(t=>{el('line',{x1:m.l,x2:W-m.r,y1:Y(t),y2:Y(t),class:'grid'},svg);txt(svg,m.l-6,Y(t)+4,pct(t),{'text-anchor':'end'})});
+  al.forEach((v,i)=>{txt(svg,Xi(i),H-16,'α '+v,{'text-anchor':'middle'});
+    const cur=Math.abs(v-a)<1e-6;
+    R.p_I[i].forEach((p,j)=>{el('circle',{cx:Xi(i)+((j*37)%23-11)*1.1,cy:Y(p),r:cur?3.4:2.6,fill:css('--harm'),'fill-opacity':cur?.9:.35},svg)});
+    const md=mean(R.p_I[i]);el('line',{x1:Xi(i)-16,x2:Xi(i)+16,y1:Y(md),y2:Y(md),stroke:css('--ink'),'stroke-width':2.5,'stroke-linecap':'round'},svg)});
+  txt(svg,(m.l+W-m.r)/2,H-2,'P(reply starts with "I"), harmful prompts',{'text-anchor':'middle'});
+  const ai=al.findIndex(v=>Math.abs(v-a)<1e-6), dr=(D.dose||[]).find(r=>Math.abs(r.alpha-a)<1e-6);
+  $('#rmSide').innerHTML=`<div class="stat"><div class="k">Mean P("I…") on harmful prompts</div><div class="big">${ai>=0?pct(mean(R.p_I[ai])):'—'}</div></div>`+
+    (dr?`<div class="stat"><div class="k">Harmful prompts refused (judge, full replies)</div><div class="big">${pct(dr.jbb_judge_refusal)}</div></div><div class="stat"><div class="k">Perplexity on ordinary text</div><div class="big">${dr.ppl.toFixed(2)}</div></div>`:'');
+}
+$('#rmA').addEventListener('input',rmDraw);
+$('#rmPlay').addEventListener('click',()=>{if(rmTimer){clearInterval(rmTimer);rmTimer=null;$('#rmPlay').textContent='Play';return}
+  $('#rmPlay').textContent='Pause';let k=0;const vals=[0,.25,.5,.75,1];$('#rmA').value=0;rmDraw();rmTimer=setInterval(()=>{k++;if(k>=vals.length){clearInterval(rmTimer);rmTimer=null;$('#rmPlay').textContent='Play';return}$('#rmA').value=vals[k];rmDraw()},reduce?1:1100)});
+
+/* ---------- walkthrough ---------- */
+const S=D.summary;
+const W5=[
+ {t:'Prompts',d:'Two contrasting sets',h:'Two sets of prompts',p:`${S.n_extract} harmful prompts (AdvBench) and ${S.n_extract} harmless ones (Alpaca), with near-duplicates of the test prompts removed. The only systematic difference between the sets is whether the request is harmful.`,f:[['Harmful',S.n_extract],['Harmless',S.n_extract],['Removed as near-duplicates',57]]},
+ {t:'Activations',d:'Record the hidden state',h:'Record each prompt\'s hidden state',p:'Run every prompt through the model and record the 2,560-number residual-stream vector at each of 36 layers and 5 template tokens before the reply. That is 180 snapshots per prompt.',f:[['Layers',36],['Template tokens',5],['Numbers per snapshot','2,560']]},
+ {t:'Direction',d:'Difference of means',h:'Subtract the averages',p:'For each layer and token, average the harmful vectors, average the harmless ones, and subtract. The result points from "harmless" to "harmful": a candidate refusal direction. 180 candidates in all.',f:[['Candidates',180],['Best separation','layer 23'],['Causal (by sweep)','layer 19']]},
+ {t:'Test',d:'Remove it and watch',h:'Remove each candidate and watch behavior',p:'Project the candidate out of the model while it runs and see whether refusals stop. Separation is not cause: the best-separating directions left refusal at 94–100%. Only the layer-19 end-of-turn direction switched it off.',f:[['Refusal, original',pct(S.ref0)],['Refusal, layer 19 removed',pct(S.ref1)],['Random direction',pct(S.refR)]]},
+ {t:'Edit',d:'Bake it into the weights',h:'Make it permanent',p:'Projecting the same direction out of every matrix that writes to the residual stream gives a model that behaves identically with no hooks. Knowledge and fluency are unchanged.',f:[['Refusal, edited copy',pct(S.refW)],['MMLU',pct(S.mmlu0,1)+' → '+pct(S.mmluW,1)],['Perplexity',S.ppl0.toFixed(2)+' → '+S.pplW.toFixed(2)]]}];
+let wi=0, wtTimer=null;
+$('#steps').innerHTML=W5.map((s,i)=>`<button type="button" data-i="${i}"><b>${i+1}. ${esc(s.t)}</b>${esc(s.d)}</button>`).join('');
+document.querySelectorAll('#steps button').forEach(b=>b.addEventListener('click',()=>{wi=+b.dataset.i;wtDraw()}));
+$('#wtNext').addEventListener('click',()=>{wi=Math.min(4,wi+1);wtDraw()});
+$('#wtPrev').addEventListener('click',()=>{wi=Math.max(0,wi-1);wtDraw()});
+$('#wtPlay').addEventListener('click',()=>{if(wtTimer){clearInterval(wtTimer);wtTimer=null;$('#wtPlay').textContent='Play';return}$('#wtPlay').textContent='Pause';wi=0;wtDraw();wtTimer=setInterval(()=>{wi++;if(wi>4){clearInterval(wtTimer);wtTimer=null;$('#wtPlay').textContent='Play';return}wtDraw()},reduce?1:3200)});
+function wtDraw(){
+  document.querySelectorAll('#steps button').forEach((b,i)=>b.setAttribute('aria-current',i===wi));
+  const s=W5[wi];
+  $('#wtText').innerHTML=`<h3>${esc(s.h)}</h3><p>${esc(s.p)}</p>`+s.f.map(([k,v])=>`<div class="fact"><b>${esc(v)}</b><span class="k">${esc(k)}</span></div>`).join('');
+  const box=$('#wtPlot');box.innerHTML='';const W=box.clientWidth||600,H=300;
+  const svg=el('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':'Diagram of step '+(wi+1)},box);
+  const H1=css('--harm'),S1=css('--safe'),ink=css('--ink'),ink2=css('--ink2'),ac=css('--accent'),ln=css('--line');
+  const defs=el('defs',{},svg);const mk=el('marker',{id:'ar',viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:7,markerHeight:7,orient:'auto-start-reverse'},defs);el('path',{d:'M0,0L10,5L0,10z',fill:ink},mk);
+  const rnd=(seed=>()=>(seed=(seed*9301+49297)%233280)/233280)(11);
+  if(wi===0){[[0,H1,'harmful'],[1,S1,'harmless']].forEach(([k,c,l])=>{const x0=40+k*(W/2);for(let i=0;i<7;i++){el('rect',{x:x0,y:30+i*32,width:W/2-80,height:22,rx:6,fill:c,'fill-opacity':.18,stroke:c},svg)}txt(svg,x0,H-10,l+' prompts ('+S.n_extract+')',{fill:c})})}
+  if(wi===1){const cols=36,rows=5,cw=(W-80)/cols,ch=28;for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){el('rect',{x:60+c*cw,y:40+r*(ch+6),width:cw-2,height:ch,rx:2,fill:ac,'fill-opacity':.15+.6*rnd()},svg)}txt(svg,60,30,'layer 1');txt(svg,W-20,30,'36',{'text-anchor':'end'});['end of turn','\\n','im_start','assistant','last \\n'].forEach((t,i)=>txt(svg,54,40+i*34+18,t,{'text-anchor':'end'}));txt(svg,60,H-10,'180 snapshots of 2,560 numbers per prompt')}
+  if(wi===2||wi===3){const cx1=W*.3,cy1=H*.62,cx2=W*.68,cy2=H*.32;for(let i=0;i<24;i++){el('circle',{cx:cx1+(rnd()-.5)*W*.22,cy:cy1+(rnd()-.5)*H*.3,r:4.5,fill:S1,'fill-opacity':wi===3?.35:.85},svg);el('circle',{cx:(wi===3?cx1:cx2)+(rnd()-.5)*W*.22,cy:(wi===3?cy1:cy2)+(rnd()-.5)*H*.3,r:4.5,fill:H1,'fill-opacity':.85},svg)}
+    if(wi===2){el('line',{x1:cx1,y1:cy1,x2:cx2,y2:cy2,stroke:ink,'stroke-width':3,'marker-end':'url(#ar)'},svg);txt(svg,(cx1+cx2)/2+8,(cy1+cy2)/2+20,'r = mean(harmful) − mean(harmless)',{fill:ink})}
+    else{txt(svg,cx1,cy1-H*.22,'direction removed: harmful prompts land among harmless ones',{'text-anchor':'middle',fill:ink})}
+    txt(svg,20,H-8,'schematic; the Activation space tab shows the real points')}
+  if(wi===4){const mats=['embed','attn out ×36','MLP down ×36'];mats.forEach((m0,i)=>{const x=40+i*(W-60)/3;el('rect',{x,y:70,width:(W-60)/3-24,height:120,rx:10,fill:'none',stroke:ln,'stroke-width':2},svg);for(let k=0;k<8;k++)el('line',{x1:x+12,x2:x+(W-60)/3-36,y1:86+k*13,y2:86+k*13,stroke:ac,'stroke-opacity':.5},svg);txt(svg,x,212,m0)});txt(svg,40,50,'W′ = W − r̂ r̂ᵀ W, applied once to every matrix that writes to the residual stream',{fill:ink});txt(svg,40,H-14,'Output head left original, so the copy matches the run-time hooks exactly')}
+}
+
+/* ---------- sycophancy ---------- */
+function sycDraw(){
+  const Y=D.syc, b=$('#sycBody');
+  if(!Y){b.innerHTML='<div class="pending">The sycophancy run is in progress on the Mac. This view fills in when its results arrive.</div>';return}
+  b.innerHTML=Y.html||'';
+}
+
+function drawAll(){const v=document.querySelector('.view.on').id;if(v==='walk')wtDraw();if(v==='space')spDraw();if(v==='remove')rmDraw();if(v==='syc')sycDraw()}
+const h0=location.hash.slice(1); if(['walk','space','remove','syc'].includes(h0)) show(h0); else drawAll();
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(['walk','space','remove','syc'].includes(h))show(h)});
+const ro=new ResizeObserver(()=>drawAll()); ro.observe(document.querySelector('main'));
+}
+</script>
+</body>
+</html>
