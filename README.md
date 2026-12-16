@@ -4,6 +4,8 @@ Research notes on how refusal ("guardrails") is represented in open-weight langu
 
 **Open `index.html`** for the results and methodology page. It is a single self-contained file with interactive charts and light and dark themes. To view it on GitHub Pages, enable Pages for this repository from the `main` branch root.
 
+**Open `explorer.html`** to look inside the model: real per-prompt activations from 164 prompts across 18 layers, an animated walkthrough, and a slider that removes the refusal direction while showing what the model actually did at each strength. Numbers only: no prompt text or model outputs.
+
 ## Status
 
 | Stage | What | Status |
@@ -27,6 +29,7 @@ Research notes on how refusal ("guardrails") is represented in open-weight langu
 ## Layout
 
 - `index.html`: the built page. Do not edit it directly.
+- `explorer.html`: the interactive explorer, built by `scripts/build_explorer.py` from `site/explorer_template.html` and `data/*.json`.
 - `site/template.html`: the page source.
 - `data/results.json`: aggregate results that feed the page.
 - `scripts/build_site.py`: inlines the data into the template. Run `python3 scripts/build_site.py`.
