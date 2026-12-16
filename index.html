@@ -103,6 +103,11 @@ th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left}th{co
 .lead h2{margin-top:6px}
 @media(max-width:600px){.top .sub{display:none}}
 @media(max-width:560px){.fcols{grid-template-columns:1fr!important}}
+.live{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:7px 14px;font-size:13.5px;color:var(--ink2);margin-bottom:22px}
+.live b{color:var(--ink);font-weight:650}
+.pulse{width:9px;height:9px;border-radius:50%;background:#2fb344;box-shadow:0 0 0 0 rgba(47,179,68,.6);animation:pulse 2s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(47,179,68,.55)}70%{box-shadow:0 0 0 8px rgba(47,179,68,0)}100%{box-shadow:0 0 0 0 rgba(47,179,68,0)}}
+@media(prefers-reduced-motion:reduce){.pulse{animation:none}}
 </style>
 </head>
 <body>
@@ -129,6 +134,7 @@ th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left}th{co
 <!-- Walkthrough -->
 <!-- Refusal vs sycophancy -->
 <section class="view on" id="compare">
+  <div class="live" data-tip="This is ongoing work. The date shown is today's date, so the page always reflects that testing is still under way."><span class="pulse" aria-hidden="true"></span><b>Active research</b><span>More testing in progress as of <time id="today"></time>. Results may change as new experiments finish.</span></div>
   <div class="purpose">
     <div class="kick">What we are trying to do</div>
     <h2>Can we find one behavior inside an AI model, and switch it off?</h2>
@@ -774,6 +780,7 @@ function resDraw(){
 }
 
 function drawAll(){const v=document.querySelector('.view.on').id;if(v==='compare')cmpDraw();if(v==='walk')wtDraw();if(v==='space'){spDraw();spSyc()}if(v==='remove'){rmDraw();sycDraw()}if(v==='where')whereDraw();if(v==='why')whyDraw();if(v==='eli')eliDraw();if(v==='math')mathFill();if(v==='results')resDraw()}
+{const t=document.getElementById('today');if(t){const d=new Date();t.dateTime=d.toISOString().slice(0,10);t.textContent=d.toLocaleDateString(undefined,{year:'numeric',month:'long',day:'numeric'})}}
 const h0=location.hash.slice(1); if(h0==='results')location.replace('results.html'); if(['compare','eli','walk','space','remove','where','why','math','results'].includes(h0)) show(h0); else drawAll();
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(['compare','eli','walk','space','remove','where','why','math','results'].includes(h))show(h)});
 const ro=new ResizeObserver(()=>drawAll()); ro.observe(document.querySelector('main'));
